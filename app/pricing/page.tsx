@@ -1,207 +1,286 @@
 "use client"
 
-import { Navigation } from "@/components/navigation"
-import { Footer } from "@/components/footer"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Check, Heart, Sparkles, Star, ArrowRight } from "lucide-react"
+import { Check, Heart, Zap, Crown, Users } from "lucide-react"
 import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
+import { useRouter } from "next/navigation"
+
+const plans = [
+  {
+    id: "trial",
+    name: "7-Day Trial",
+    price: "£9.99",
+    period: "one-time",
+    description: "Perfect for trying out BeyondRounds",
+    features: [
+      "7 days of full access",
+      "Up to 2 match groups",
+      "AI-facilitated group chats",
+      "Profile verification",
+      "30-day friendship guarantee",
+    ],
+    popular: false,
+    stripePriceId: "price_trial_7day", // Replace with actual Stripe price ID
+    icon: Zap,
+    color: "text-blue-600",
+  },
+  {
+    id: "monthly",
+    name: "Monthly",
+    price: "£29.99",
+    period: "per month",
+    description: "Great for regular networking",
+    features: [
+      "Unlimited weekly matches",
+      "AI-facilitated group chats",
+      "Priority matching algorithm",
+      "Profile verification",
+      "30-day friendship guarantee",
+      "Cancel anytime",
+    ],
+    popular: true,
+    stripePriceId: "price_monthly_subscription", // Replace with actual Stripe price ID
+    icon: Users,
+    color: "text-green-600",
+  },
+  {
+    id: "annual",
+    name: "Annual",
+    price: "£299.99",
+    period: "per year",
+    originalPrice: "£359.88",
+    description: "Best value for committed networkers",
+    features: [
+      "Unlimited weekly matches",
+      "AI-facilitated group chats",
+      "Priority matching algorithm",
+      "Profile verification",
+      "30-day friendship guarantee",
+      "2 months free",
+      "Early access to new features",
+    ],
+    popular: false,
+    stripePriceId: "price_annual_subscription", // Replace with actual Stripe price ID
+    icon: Crown,
+    color: "text-purple-600",
+  },
+]
 
 export default function PricingPage() {
-  const plans = [
-    {
-      name: "Monthly Membership",
-      price: "€14.99",
-      period: "per month",
-      description: "Perfect for regular social connections",
-      features: [
-        "Up to 4 matches per month",
-        "Access to group chats",
-        "Event planning tools",
-        "Community support",
-        "Cancel anytime",
-      ],
-      popular: true,
-      ctaText: "Subscribe Monthly",
-      ctaAction: () => {
-        // Placeholder for Stripe integration
-        alert("Stripe checkout coming soon")
-      },
-    },
-    {
-      name: "One-Off Match",
-      price: "€9.99",
-      period: "one time",
-      description: "Try it out or get an extra match",
-      features: ["Unlock next match", "Access to group chat", "Event planning tools", "Valid for 30 days"],
-      popular: false,
-      ctaText: "Buy One-Off",
-      ctaAction: () => {
-        // Placeholder for Stripe integration
-        alert("Stripe checkout coming soon")
-      },
-    },
-  ]
+  const [user, setUser] = useState<any>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [processingPlan, setProcessingPlan] = useState<string | null>(null)
+  const router = useRouter()
+  const supabase = createClient()
+
+  useEffect(() => {
+    const checkUser = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      setUser(user)
+      setIsLoading(false)
+    }
+    checkUser()
+  }, [supabase.auth])
+
+  const handleSubscribe = async (plan: (typeof plans)[0]) => {
+    if (!user) {
+      router.push("/auth/login")
+      return
+    }
+
+    setProcessingPlan(plan.id)
+
+    try {
+      // Create Stripe checkout session
+      const response = await fetch("/api/stripe/create-checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          priceId: plan.stripePriceId,
+          userId: user.id,
+          planType: plan.id,
+        }),
+      })
+
+      const { url, error } = await response.json()
+
+      if (error) {
+        throw new Error(error)
+      }
+
+      // Redirect to Stripe checkout
+      window.location.href = url
+    } catch (error: any) {
+      console.error("Error creating checkout session:", error)
+      alert("Failed to start checkout process. Please try again.")
+    } finally {
+      setProcessingPlan(null)
+    }
+  }
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-background via-muted/20 to-primary/5"></div>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(120,119,198,0.1),transparent_50%)]"></div>
-
-      <div className="relative z-10">
-        <Navigation />
-
-        <main className="py-24">
-          <div className="container">
-            {/* Header */}
-            <div className="text-center mb-20">
-              <Badge variant="secondary" className="mb-6 px-4 py-2 text-sm font-medium">
-                <Sparkles className="w-4 h-4 mr-2" />
-                Simple, Transparent Pricing
-              </Badge>
-              <h1 className="font-heading text-5xl md:text-6xl font-bold mb-8 text-balance">Choose Your Plan</h1>
-              <p className="text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto text-pretty leading-relaxed">
-                Flexible pricing options to help you connect with fellow medical professionals
-              </p>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
+      {/* Header */}
+      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+              <Heart className="w-5 h-5 text-white" />
             </div>
+            <span className="text-xl font-bold text-gray-900">BeyondRounds</span>
+          </Link>
+          <div className="flex items-center gap-4">
+            {user ? (
+              <Link href="/dashboard">
+                <Button variant="ghost">Dashboard</Button>
+              </Link>
+            ) : (
+              <Link href="/auth/login">
+                <Button variant="ghost">Sign In</Button>
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
 
-            {/* Pricing Cards */}
-            <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-20">
-              {plans.map((plan) => (
+      {/* Hero Section */}
+      <section className="py-16 px-4">
+        <div className="container mx-auto text-center max-w-4xl">
+          <h1 className="text-4xl font-bold text-gray-900 mb-4">Choose Your Plan</h1>
+          <p className="text-xl text-gray-600 mb-8">
+            Start connecting with fellow doctors today. All plans include our 30-day friendship guarantee.
+          </p>
+        </div>
+      </section>
+
+      {/* Pricing Cards */}
+      <section className="pb-16 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="grid md:grid-cols-3 gap-8">
+            {plans.map((plan) => {
+              const Icon = plan.icon
+              return (
                 <Card
-                  key={plan.name}
-                  className={`relative shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm ${
-                    plan.popular ? "ring-2 ring-primary/20 shadow-elegant-lg" : ""
+                  key={plan.id}
+                  className={`relative ${
+                    plan.popular ? "border-2 border-blue-500 shadow-xl scale-105" : "border shadow-lg"
                   }`}
                 >
                   {plan.popular && (
-                    <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                      <Badge className="bg-primary text-primary-foreground px-4 py-2 text-sm font-medium shadow-elegant">
-                        <Star className="w-4 h-4 mr-1" />
-                        Most Popular
-                      </Badge>
-                    </div>
+                    <Badge className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-blue-500">
+                      Most Popular
+                    </Badge>
                   )}
 
-                  <CardHeader className="text-center pb-8 pt-8">
-                    <div className="flex justify-center mb-6">
-                      <div className="p-4 rounded-2xl bg-primary/10">
-                        <Heart className="h-8 w-8 text-primary" />
-                      </div>
+                  <CardHeader className="text-center pb-4">
+                    <div
+                      className={`w-12 h-12 rounded-lg flex items-center justify-center mx-auto mb-4 ${
+                        plan.popular ? "bg-blue-100" : "bg-gray-100"
+                      }`}
+                    >
+                      <Icon className={`w-6 h-6 ${plan.color}`} />
                     </div>
-                    <CardTitle className="text-3xl font-heading font-bold">{plan.name}</CardTitle>
-                    <CardDescription className="text-lg text-muted-foreground mt-2">{plan.description}</CardDescription>
-                    <div className="mt-6">
-                      <span className="text-5xl font-bold font-heading">{plan.price}</span>
-                      <span className="text-xl text-muted-foreground ml-2">{plan.period}</span>
+                    <CardTitle className="text-2xl">{plan.name}</CardTitle>
+                    <CardDescription className="text-sm">{plan.description}</CardDescription>
+
+                    <div className="pt-4">
+                      <div className="flex items-baseline justify-center gap-2">
+                        <span className="text-4xl font-bold text-gray-900">{plan.price}</span>
+                        <span className="text-gray-600">/{plan.period}</span>
+                      </div>
+                      {plan.originalPrice && (
+                        <p className="text-sm text-gray-500 line-through mt-1">{plan.originalPrice}</p>
+                      )}
                     </div>
                   </CardHeader>
 
-                  <CardContent className="space-y-8 pb-8">
-                    <ul className="space-y-4">
-                      {plan.features.map((feature) => (
-                        <li key={feature} className="flex items-center space-x-4">
-                          <div className="p-1 rounded-full bg-primary/10">
-                            <Check className="h-4 w-4 text-primary" />
-                          </div>
-                          <span className="text-base font-medium">{feature}</span>
+                  <CardContent className="space-y-6">
+                    <ul className="space-y-3">
+                      {plan.features.map((feature, index) => (
+                        <li key={index} className="flex items-start gap-3">
+                          <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">{feature}</span>
                         </li>
                       ))}
                     </ul>
 
                     <Button
-                      size="lg"
-                      className={`w-full text-base font-medium h-12 shadow-elegant hover:shadow-elegant-lg transition-all ${
-                        plan.popular ? "" : "variant-outline bg-background/50 border-border/50"
-                      }`}
+                      onClick={() => handleSubscribe(plan)}
+                      disabled={processingPlan === plan.id || isLoading}
+                      className={`w-full ${plan.popular ? "bg-blue-600 hover:bg-blue-700" : ""}`}
                       variant={plan.popular ? "default" : "outline"}
-                      onClick={plan.ctaAction}
                     >
-                      {plan.ctaText}
-                      <ArrowRight className="w-5 h-5 ml-2" />
+                      {processingPlan === plan.id ? "Processing..." : user ? `Get ${plan.name}` : "Sign Up & Subscribe"}
                     </Button>
                   </CardContent>
                 </Card>
-              ))}
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section className="py-16 px-4 bg-white">
+        <div className="container mx-auto max-w-4xl">
+          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">Frequently Asked Questions</h2>
+
+          <div className="grid md:grid-cols-2 gap-8">
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-2">What's included in the trial?</h3>
+              <p className="text-gray-600 text-sm">
+                The 7-day trial gives you full access to all features including weekly matches, group chats, and our AI
+                facilitator. Perfect for testing the waters.
+              </p>
             </div>
 
-            {/* FAQ Section */}
-            <div className="max-w-4xl mx-auto">
-              <h2 className="font-heading text-3xl md:text-4xl font-bold text-center mb-12">
-                Frequently Asked Questions
-              </h2>
-
-              <div className="grid md:grid-cols-2 gap-6">
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardContent className="pt-8 pb-6 px-6">
-                    <h3 className="font-heading font-semibold text-lg mb-3">How does matching work?</h3>
-                    <p className="text-muted-foreground leading-relaxed">
-                      Our algorithm creates small groups of 3-4 doctors based on your location, interests, availability,
-                      and preferences. You'll be matched with compatible colleagues for meaningful connections.
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardContent className="pt-8 pb-6 px-6">
-                    <h3 className="font-heading font-semibold text-lg mb-3">Can I cancel my subscription?</h3>
-                    <p className="text-muted-foreground leading-relaxed">
-                      Yes, you can cancel your monthly subscription at any time. You'll continue to have access until
-                      the end of your current billing period.
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardContent className="pt-8 pb-6 px-6">
-                    <h3 className="font-heading font-semibold text-lg mb-3">What if I don't like my matches?</h3>
-                    <p className="text-muted-foreground leading-relaxed">
-                      We continuously improve our matching algorithm based on feedback. If you're not satisfied, you can
-                      provide feedback to help us make better matches in the future.
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardContent className="pt-8 pb-6 px-6">
-                    <h3 className="font-heading font-semibold text-lg mb-3">Is there a free trial?</h3>
-                    <p className="text-muted-foreground leading-relaxed">
-                      We offer a one-off match option to try our service before committing to a monthly subscription.
-                      This lets you experience the full BeyondRounds experience.
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-2">Can I cancel anytime?</h3>
+              <p className="text-gray-600 text-sm">
+                Yes! Monthly and annual subscriptions can be cancelled at any time. You'll continue to have access until
+                the end of your billing period.
+              </p>
             </div>
 
-            {/* CTA Section */}
-            <div className="mt-24 text-center">
-              <Card className="shadow-elegant-lg border-0 bg-gradient-to-r from-primary via-primary/90 to-accent text-primary-foreground max-w-3xl mx-auto">
-                <CardContent className="pt-12 pb-12 px-8">
-                  <div className="flex justify-center mb-6">
-                    <div className="p-4 rounded-2xl bg-primary-foreground/20">
-                      <Heart className="h-10 w-10" />
-                    </div>
-                  </div>
-                  <h2 className="font-heading text-3xl md:text-4xl font-bold mb-6">Ready to Connect?</h2>
-                  <p className="text-xl mb-8 opacity-90 leading-relaxed">
-                    Join hundreds of medical professionals building meaningful relationships.
-                  </p>
-                  <Button size="lg" variant="secondary" className="text-lg px-8 py-6 shadow-elegant-lg" asChild>
-                    <Link href="/auth/signup">
-                      Get Started Today
-                      <ArrowRight className="w-5 h-5 ml-2" />
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-2">What's the 30-day guarantee?</h3>
+              <p className="text-gray-600 text-sm">
+                If you don't make meaningful connections within 30 days, we'll refund your subscription. No questions
+                asked.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-2">How does matching work?</h3>
+              <p className="text-gray-600 text-sm">
+                Our AI algorithm matches you with 2-3 doctors every Thursday based on specialty, interests, location,
+                and availability preferences.
+              </p>
             </div>
           </div>
-        </main>
+        </div>
+      </section>
 
-        <Footer />
-      </div>
+      {/* Footer */}
+      <footer className="bg-gray-900 text-white py-8 px-4">
+        <div className="container mx-auto max-w-6xl text-center">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+              <Heart className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-xl font-bold">BeyondRounds</span>
+          </div>
+          <p className="text-gray-400">Where doctors become friends.</p>
+        </div>
+      </footer>
     </div>
   )
 }

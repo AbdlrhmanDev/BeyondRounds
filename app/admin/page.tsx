@@ -1,743 +1,670 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { AuthGuard } from "@/components/auth-guard"
-import { useToast } from "@/hooks/use-toast"
-import { Navigation } from "@/components/navigation"
-import { Footer } from "@/components/footer"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
+  Heart,
   Users,
-  FileCheck,
-  AlertTriangle,
-  TrendingUp,
-  Search,
   CheckCircle,
   XCircle,
-  Play,
+  Clock,
+  TrendingUp,
   Eye,
-  MoreHorizontal,
-  Shield,
-  Activity,
+  UserCheck,
+  CreditCard,
+  MessageSquare,
+  Calendar,
+  Search,
 } from "lucide-react"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
+import { useRouter } from "next/navigation"
+import { formatDistanceToNow, format } from "date-fns"
 
-interface Verification {
+interface VerificationDocument {
   id: string
-  name: string
-  email: string
-  city: string
-  specialty: string
-  documentUrl: string
-  status: "pending" | "approved" | "rejected"
-  submittedAt: Date
+  user_id: string
+  status: string
+  submitted_at: string
+  reviewed_at: string | null
+  reviewed_by: string | null
+  admin_notes: string | null
+  id_document_url: string
+  selfie_url: string
+  license_url: string
+  profiles: {
+    first_name: string
+    last_name: string
+    email: string
+    specialty: string
+    city: string
+  }
 }
 
-interface User {
-  id: string
-  name: string
-  email: string
-  city: string
-  specialty: string
-  status: "active" | "inactive" | "suspended"
-  joinedAt: Date
-  lastActive: Date
+interface AdminStats {
+  totalSignups: number
+  verifiedUsers: number
+  paidUsers: number
+  activeMatches: number
+  totalMessages: number
+  verificationRate: number
+  paymentRate: number
 }
 
-interface Group {
+interface Match {
   id: string
-  theme: string
-  city: string
-  members: string[]
-  status: "active" | "completed" | "upcoming"
-  createdAt: Date
-}
-
-interface Report {
-  id: string
-  reporterName: string
-  reportedName: string
-  reason: string
-  status: "pending" | "resolved" | "dismissed"
-  createdAt: Date
+  group_name: string
+  status: string
+  match_week: string
+  match_members: Array<{
+    user_id: string
+    profiles: {
+      first_name: string
+      last_name: string
+      specialty: string
+      email: string
+    }
+  }>
 }
 
 export default function AdminPage() {
-  const { toast } = useToast()
+  const [user, setUser] = useState<any>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [verifications, setVerifications] = useState<VerificationDocument[]>([])
+  const [matches, setMatches] = useState<Match[]>([])
+  const [stats, setStats] = useState<AdminStats | null>(null)
+  const [selectedVerification, setSelectedVerification] = useState<VerificationDocument | null>(null)
+  const [reviewNotes, setReviewNotes] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
-  const [cityFilter, setCityFilter] = useState("all")
-  const [specialtyFilter, setSpecialtyFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
 
-  // Mock data
-  const mockVerifications: Verification[] = [
-    {
-      id: "1",
-      name: "Dr. Sarah Chen",
-      email: "sarah.chen@hospital.com",
-      city: "Berlin",
-      specialty: "Cardiology",
-      documentUrl: "/placeholder.svg",
-      status: "pending",
-      submittedAt: new Date("2024-01-20"),
-    },
-    {
-      id: "2",
-      name: "Dr. Michael Rodriguez",
-      email: "m.rodriguez@clinic.com",
-      city: "Munich",
-      specialty: "Emergency Medicine",
-      documentUrl: "/placeholder.svg",
-      status: "pending",
-      submittedAt: new Date("2024-01-19"),
-    },
-    {
-      id: "3",
-      name: "Dr. Lisa Thompson",
-      email: "lisa.t@medical.com",
-      city: "Hamburg",
-      specialty: "Pediatrics",
-      documentUrl: "/placeholder.svg",
-      status: "approved",
-      submittedAt: new Date("2024-01-18"),
-    },
-  ]
+  const router = useRouter()
+  const supabase = createClient()
 
-  const mockUsers: User[] = [
-    {
-      id: "1",
-      name: "Dr. Sarah Chen",
-      email: "sarah.chen@hospital.com",
-      city: "Berlin",
-      specialty: "Cardiology",
-      status: "active",
-      joinedAt: new Date("2024-01-15"),
-      lastActive: new Date("2024-01-20"),
-    },
-    {
-      id: "2",
-      name: "Dr. Michael Rodriguez",
-      email: "m.rodriguez@clinic.com",
-      city: "Munich",
-      specialty: "Emergency Medicine",
-      status: "active",
-      joinedAt: new Date("2024-01-10"),
-      lastActive: new Date("2024-01-19"),
-    },
-    {
-      id: "3",
-      name: "Dr. Lisa Thompson",
-      email: "lisa.t@medical.com",
-      city: "Hamburg",
-      specialty: "Pediatrics",
-      status: "inactive",
-      joinedAt: new Date("2024-01-05"),
-      lastActive: new Date("2024-01-15"),
-    },
-  ]
+  useEffect(() => {
+    const checkAdminAccess = async () => {
+      try {
+        // Get current user
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser()
+        if (userError || !user) {
+          router.push("/auth/login")
+          return
+        }
+        setUser(user)
 
-  const mockGroups: Group[] = [
-    {
-      id: "group-1",
-      theme: "Food Enthusiasts",
-      city: "Berlin",
-      members: ["Dr. Sarah Chen", "Dr. Michael Rodriguez", "Dr. Lisa Thompson"],
-      status: "active",
-      createdAt: new Date("2024-01-15"),
-    },
-    {
-      id: "group-2",
-      theme: "Outdoor Adventures",
-      city: "Munich",
-      members: ["Dr. Anna Schmidt", "Dr. Tom Wilson"],
-      status: "upcoming",
-      createdAt: new Date("2024-01-20"),
-    },
-  ]
+        // Check if user is admin (has @beyondrounds.com email)
+        if (!user.email?.endsWith("@beyondrounds.com")) {
+          router.push("/dashboard")
+          return
+        }
+        setIsAdmin(true)
 
-  const mockReports: Report[] = [
-    {
-      id: "1",
-      reporterName: "Dr. Sarah Chen",
-      reportedName: "Dr. John Doe",
-      reason: "Inappropriate behavior in group chat",
-      status: "pending",
-      createdAt: new Date("2024-01-19"),
-    },
-    {
-      id: "2",
-      reporterName: "Dr. Lisa Thompson",
-      reportedName: "Dr. Mark Smith",
-      reason: "No-show to planned meetup",
-      status: "resolved",
-      createdAt: new Date("2024-01-18"),
-    },
-  ]
+        // Load admin data
+        await Promise.all([loadVerifications(), loadMatches(), loadStats()])
 
-  const handleApproveVerification = (id: string) => {
-    toast({
-      title: "Verification approved",
-      description: "User has been approved and can now access the platform.",
-    })
+        setIsLoading(false)
+      } catch (error) {
+        console.error("Error checking admin access:", error)
+        router.push("/dashboard")
+      }
+    }
+
+    checkAdminAccess()
+  }, [router, supabase])
+
+  const loadVerifications = async () => {
+    const { data, error } = await supabase
+      .from("verification_documents")
+      .select(`
+        *,
+        profiles(first_name, last_name, email, specialty, city)
+      `)
+      .order("submitted_at", { ascending: false })
+
+    if (error) {
+      console.error("Error loading verifications:", error)
+    } else {
+      setVerifications(data || [])
+    }
   }
 
-  const handleRejectVerification = (id: string) => {
-    toast({
-      title: "Verification rejected",
-      description: "User has been notified and can resubmit documents.",
-    })
+  const loadMatches = async () => {
+    const { data, error } = await supabase
+      .from("matches")
+      .select(`
+        *,
+        match_members(
+          user_id,
+          profiles(first_name, last_name, specialty, email)
+        )
+      `)
+      .order("match_week", { ascending: false })
+      .limit(50)
+
+    if (error) {
+      console.error("Error loading matches:", error)
+    } else {
+      setMatches(data || [])
+    }
   }
 
-  const handleRunMatching = () => {
-    toast({
-      title: "Matching algorithm started",
-      description: "New groups are being created. This may take a few minutes.",
-    })
+  const loadStats = async () => {
+    try {
+      // Get total signups
+      const { count: totalSignups } = await supabase.from("profiles").select("*", { count: "exact", head: true })
+
+      // Get verified users
+      const { count: verifiedUsers } = await supabase
+        .from("profiles")
+        .select("*", { count: "exact", head: true })
+        .eq("is_verified", true)
+
+      // Get paid users
+      const { count: paidUsers } = await supabase
+        .from("profiles")
+        .select("*", { count: "exact", head: true })
+        .eq("is_paid", true)
+
+      // Get active matches
+      const { count: activeMatches } = await supabase
+        .from("matches")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "active")
+
+      // Get total messages
+      const { count: totalMessages } = await supabase.from("chat_messages").select("*", { count: "exact", head: true })
+
+      setStats({
+        totalSignups: totalSignups || 0,
+        verifiedUsers: verifiedUsers || 0,
+        paidUsers: paidUsers || 0,
+        activeMatches: activeMatches || 0,
+        totalMessages: totalMessages || 0,
+        verificationRate: totalSignups ? ((verifiedUsers || 0) / totalSignups) * 100 : 0,
+        paymentRate: totalSignups ? ((paidUsers || 0) / totalSignups) * 100 : 0,
+      })
+    } catch (error) {
+      console.error("Error loading stats:", error)
+    }
   }
 
-  const handleSuspendUser = (id: string) => {
-    toast({
-      title: "User suspended",
-      description: "User account has been temporarily suspended.",
-    })
+  const handleVerificationReview = async (verificationId: string, status: "approved" | "rejected") => {
+    try {
+      // Update verification status
+      const { error: verificationError } = await supabase
+        .from("verification_documents")
+        .update({
+          status,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: user.id,
+          admin_notes: reviewNotes || null,
+        })
+        .eq("id", verificationId)
+
+      if (verificationError) throw verificationError
+
+      // If approved, update user profile
+      if (status === "approved") {
+        const verification = verifications.find((v) => v.id === verificationId)
+        if (verification) {
+          const { error: profileError } = await supabase
+            .from("profiles")
+            .update({ is_verified: true })
+            .eq("id", verification.user_id)
+
+          if (profileError) throw profileError
+        }
+      }
+
+      // Reload verifications
+      await loadVerifications()
+      setSelectedVerification(null)
+      setReviewNotes("")
+
+      alert(`Verification ${status} successfully`)
+    } catch (error: any) {
+      console.error("Error reviewing verification:", error)
+      alert("Failed to update verification status")
+    }
   }
 
-  const handleResolveReport = (id: string) => {
-    toast({
-      title: "Report resolved",
-      description: "Report has been marked as resolved.",
-    })
-  }
-
-  const filteredUsers = mockUsers.filter((user) => {
+  const filteredVerifications = verifications.filter((v) => {
     const matchesSearch =
-      user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCity = cityFilter === "all" || user.city === cityFilter
-    const matchesSpecialty = specialtyFilter === "all" || user.specialty === specialtyFilter
-    const matchesStatus = statusFilter === "all" || user.status === statusFilter
-    return matchesSearch && matchesCity && matchesSpecialty && matchesStatus
+      searchTerm === "" ||
+      v.profiles.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      v.profiles.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      v.profiles.email.toLowerCase().includes(searchTerm.toLowerCase())
+
+    const matchesStatus = statusFilter === "all" || v.status === statusFilter
+
+    return matchesSearch && matchesStatus
   })
 
-  return (
-    <AuthGuard allowedRoles={["admin"]}>
-      <div className="min-h-screen relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-background via-muted/10 to-primary/5"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_80%,rgba(120,119,198,0.05),transparent_50%)]"></div>
-
-        <div className="relative z-10">
-          <Navigation />
-
-          <main className="container py-12">
-            <div className="mb-12">
-              <div className="flex items-center space-x-4 mb-4">
-                <div className="p-3 rounded-2xl bg-primary/10 shadow-elegant">
-                  <Shield className="h-8 w-8 text-primary" />
-                </div>
-                <div>
-                  <h1 className="text-4xl md:text-5xl font-heading font-bold">Admin Dashboard</h1>
-                  <p className="text-xl text-muted-foreground">Manage users, verifications, and platform operations</p>
-                </div>
-              </div>
-            </div>
-
-            <Tabs defaultValue="verifications" className="space-y-8">
-              <TabsList className="grid w-full grid-cols-4 h-14 bg-muted/30 shadow-elegant">
-                <TabsTrigger value="verifications" className="text-base font-medium">
-                  Verifications
-                </TabsTrigger>
-                <TabsTrigger value="matches" className="text-base font-medium">
-                  Matches
-                </TabsTrigger>
-                <TabsTrigger value="users" className="text-base font-medium">
-                  Users
-                </TabsTrigger>
-                <TabsTrigger value="reports" className="text-base font-medium">
-                  Reports
-                </TabsTrigger>
-              </TabsList>
-
-              {/* Verifications Tab */}
-              <TabsContent value="verifications" className="space-y-8">
-                <Card className="shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader className="pb-6">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 rounded-lg bg-primary/10">
-                        <FileCheck className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-2xl font-heading">Pending Verifications</CardTitle>
-                        <CardDescription className="text-lg">
-                          Review and approve medical license verifications
-                        </CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="rounded-xl border border-border/50 overflow-hidden">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="bg-muted/30">
-                            <TableHead className="font-semibold">Doctor</TableHead>
-                            <TableHead className="font-semibold">City</TableHead>
-                            <TableHead className="font-semibold">Specialty</TableHead>
-                            <TableHead className="font-semibold">Submitted</TableHead>
-                            <TableHead className="font-semibold">Document</TableHead>
-                            <TableHead className="font-semibold">Status</TableHead>
-                            <TableHead className="font-semibold">Actions</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {mockVerifications.map((verification) => (
-                            <TableRow key={verification.id} className="hover:bg-muted/20 transition-colors">
-                              <TableCell>
-                                <div>
-                                  <p className="font-medium text-base">{verification.name}</p>
-                                  <p className="text-sm text-muted-foreground">{verification.email}</p>
-                                </div>
-                              </TableCell>
-                              <TableCell className="font-medium">{verification.city}</TableCell>
-                              <TableCell className="font-medium">{verification.specialty}</TableCell>
-                              <TableCell>{verification.submittedAt.toLocaleDateString()}</TableCell>
-                              <TableCell>
-                                <Button variant="outline" size="sm" className="bg-background/50">
-                                  <Eye className="h-4 w-4 mr-2" />
-                                  View
-                                </Button>
-                              </TableCell>
-                              <TableCell>
-                                <Badge
-                                  variant={
-                                    verification.status === "approved"
-                                      ? "default"
-                                      : verification.status === "rejected"
-                                        ? "destructive"
-                                        : "secondary"
-                                  }
-                                  className="px-3 py-1"
-                                >
-                                  {verification.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                {verification.status === "pending" && (
-                                  <div className="flex space-x-2">
-                                    <Button
-                                      size="sm"
-                                      className="shadow-elegant"
-                                      onClick={() => handleApproveVerification(verification.id)}
-                                    >
-                                      <CheckCircle className="h-4 w-4 mr-2" />
-                                      Approve
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      onClick={() => handleRejectVerification(verification.id)}
-                                    >
-                                      <XCircle className="h-4 w-4 mr-2" />
-                                      Reject
-                                    </Button>
-                                  </div>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              {/* Matches Tab */}
-              <TabsContent value="matches" className="space-y-8">
-                <Card className="shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader className="pb-6">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="p-2 rounded-lg bg-primary/10">
-                          <Users className="h-6 w-6 text-primary" />
-                        </div>
-                        <div>
-                          <CardTitle className="text-2xl font-heading">Group Management</CardTitle>
-                          <CardDescription className="text-lg">
-                            Manage active groups and run matching algorithm
-                          </CardDescription>
-                        </div>
-                      </div>
-                      <Button
-                        size="lg"
-                        className="shadow-elegant hover:shadow-elegant-lg transition-all"
-                        onClick={handleRunMatching}
-                      >
-                        <Play className="h-5 w-5 mr-2" />
-                        Run Matching Now
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {mockGroups.map((group) => (
-                        <Card key={group.id} className="border border-border/50 bg-background/50">
-                          <CardContent className="p-6">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center space-x-6">
-                                <div className="flex -space-x-3">
-                                  {group.members.slice(0, 3).map((member, index) => (
-                                    <Avatar key={index} className="border-2 border-background h-12 w-12">
-                                      <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                                        {member.split(" ")[1]?.[0] || "D"}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                  ))}
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-lg">{group.theme}</p>
-                                  <p className="text-muted-foreground">
-                                    {group.city} • {group.members.length} members • Created{" "}
-                                    {group.createdAt.toLocaleDateString()}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center space-x-3">
-                                <Badge
-                                  variant={
-                                    group.status === "active"
-                                      ? "default"
-                                      : group.status === "completed"
-                                        ? "secondary"
-                                        : "outline"
-                                  }
-                                  className="px-3 py-1"
-                                >
-                                  {group.status}
-                                </Badge>
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="bg-background/50">
-                                      <MoreHorizontal className="h-4 w-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent>
-                                    <DropdownMenuItem>View Details</DropdownMenuItem>
-                                    <DropdownMenuItem>Send Message</DropdownMenuItem>
-                                    <DropdownMenuItem className="text-destructive">Dissolve Group</DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              {/* Users Tab */}
-              <TabsContent value="users" className="space-y-8">
-                <Card className="shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader className="pb-6">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 rounded-lg bg-primary/10">
-                        <Users className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-2xl font-heading">User Management</CardTitle>
-                        <CardDescription className="text-lg">View and manage all platform users</CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8 p-6 rounded-xl bg-muted/30 border border-border/50">
-                      <div className="lg:col-span-2">
-                        <div className="relative">
-                          <Search className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
-                          <Input
-                            placeholder="Search users..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-10 h-11 bg-background/50 border-border/50"
-                          />
-                        </div>
-                      </div>
-                      <Select value={cityFilter} onValueChange={setCityFilter}>
-                        <SelectTrigger className="h-11 bg-background/50 border-border/50">
-                          <SelectValue placeholder="Filter by city" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Cities</SelectItem>
-                          <SelectItem value="Berlin">Berlin</SelectItem>
-                          <SelectItem value="Munich">Munich</SelectItem>
-                          <SelectItem value="Hamburg">Hamburg</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Select value={specialtyFilter} onValueChange={setSpecialtyFilter}>
-                        <SelectTrigger className="h-11 bg-background/50 border-border/50">
-                          <SelectValue placeholder="Filter by specialty" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Specialties</SelectItem>
-                          <SelectItem value="Cardiology">Cardiology</SelectItem>
-                          <SelectItem value="Emergency Medicine">Emergency Medicine</SelectItem>
-                          <SelectItem value="Pediatrics">Pediatrics</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger className="h-11 bg-background/50 border-border/50">
-                          <SelectValue placeholder="Filter by status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Statuses</SelectItem>
-                          <SelectItem value="active">Active</SelectItem>
-                          <SelectItem value="inactive">Inactive</SelectItem>
-                          <SelectItem value="suspended">Suspended</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="rounded-xl border border-border/50 overflow-hidden">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="bg-muted/30">
-                            <TableHead className="font-semibold">User</TableHead>
-                            <TableHead className="font-semibold">City</TableHead>
-                            <TableHead className="font-semibold">Specialty</TableHead>
-                            <TableHead className="font-semibold">Status</TableHead>
-                            <TableHead className="font-semibold">Joined</TableHead>
-                            <TableHead className="font-semibold">Last Active</TableHead>
-                            <TableHead className="font-semibold">Actions</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {filteredUsers.map((user) => (
-                            <TableRow key={user.id} className="hover:bg-muted/20 transition-colors">
-                              <TableCell>
-                                <div className="flex items-center space-x-3">
-                                  <Avatar className="h-10 w-10">
-                                    <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                                      {user.name.split(" ")[1]?.[0] || "D"}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <div>
-                                    <p className="font-medium text-base">{user.name}</p>
-                                    <p className="text-sm text-muted-foreground">{user.email}</p>
-                                  </div>
-                                </div>
-                              </TableCell>
-                              <TableCell className="font-medium">{user.city}</TableCell>
-                              <TableCell className="font-medium">{user.specialty}</TableCell>
-                              <TableCell>
-                                <Badge
-                                  variant={
-                                    user.status === "active"
-                                      ? "default"
-                                      : user.status === "suspended"
-                                        ? "destructive"
-                                        : "secondary"
-                                  }
-                                  className="px-3 py-1"
-                                >
-                                  {user.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>{user.joinedAt.toLocaleDateString()}</TableCell>
-                              <TableCell>{user.lastActive.toLocaleDateString()}</TableCell>
-                              <TableCell>
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="bg-background/50">
-                                      <MoreHorizontal className="h-4 w-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent>
-                                    <DropdownMenuItem>View Profile</DropdownMenuItem>
-                                    <DropdownMenuItem>Send Message</DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      className="text-destructive"
-                                      onClick={() => handleSuspendUser(user.id)}
-                                    >
-                                      Suspend User
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              {/* Reports Tab */}
-              <TabsContent value="reports" className="space-y-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 rounded-lg bg-primary/10">
-                          <Users className="h-6 w-6 text-primary" />
-                        </div>
-                        <div className="text-right">
-                          <p className="text-3xl font-bold font-heading">1,247</p>
-                          <p className="text-sm font-medium text-muted-foreground">Total Users</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="flex items-center space-x-1">
-                          <TrendingUp className="h-4 w-4 text-green-600" />
-                          <span className="text-sm font-medium text-green-600">+12%</span>
-                        </div>
-                        <span className="text-sm text-muted-foreground">from last month</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 rounded-lg bg-primary/10">
-                          <Activity className="h-6 w-6 text-primary" />
-                        </div>
-                        <div className="text-right">
-                          <p className="text-3xl font-bold font-heading">89</p>
-                          <p className="text-sm font-medium text-muted-foreground">Active Groups</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="flex items-center space-x-1">
-                          <TrendingUp className="h-4 w-4 text-green-600" />
-                          <span className="text-sm font-medium text-green-600">+8%</span>
-                        </div>
-                        <span className="text-sm text-muted-foreground">from last week</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 rounded-lg bg-orange-100">
-                          <FileCheck className="h-6 w-6 text-orange-600" />
-                        </div>
-                        <div className="text-right">
-                          <p className="text-3xl font-bold font-heading">23</p>
-                          <p className="text-sm font-medium text-muted-foreground">Pending Verifications</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
-                        <span className="text-sm text-muted-foreground">Requires attention</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 rounded-lg bg-red-100">
-                          <AlertTriangle className="h-6 w-6 text-red-600" />
-                        </div>
-                        <div className="text-right">
-                          <p className="text-3xl font-bold font-heading">5</p>
-                          <p className="text-sm font-medium text-muted-foreground">Open Reports</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-                        <span className="text-sm font-medium text-red-600">2 urgent</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {/* Reports Table */}
-                <Card className="shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader className="pb-6">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 rounded-lg bg-primary/10">
-                        <AlertTriangle className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-2xl font-heading">User Reports</CardTitle>
-                        <CardDescription className="text-lg">Review and resolve user reports</CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="rounded-xl border border-border/50 overflow-hidden">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="bg-muted/30">
-                            <TableHead className="font-semibold">Reporter</TableHead>
-                            <TableHead className="font-semibold">Reported User</TableHead>
-                            <TableHead className="font-semibold">Reason</TableHead>
-                            <TableHead className="font-semibold">Status</TableHead>
-                            <TableHead className="font-semibold">Date</TableHead>
-                            <TableHead className="font-semibold">Actions</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {mockReports.map((report) => (
-                            <TableRow key={report.id} className="hover:bg-muted/20 transition-colors">
-                              <TableCell className="font-medium">{report.reporterName}</TableCell>
-                              <TableCell className="font-medium">{report.reportedName}</TableCell>
-                              <TableCell className="max-w-xs truncate">{report.reason}</TableCell>
-                              <TableCell>
-                                <Badge
-                                  variant={
-                                    report.status === "resolved"
-                                      ? "default"
-                                      : report.status === "dismissed"
-                                        ? "secondary"
-                                        : "destructive"
-                                  }
-                                  className="px-3 py-1"
-                                >
-                                  {report.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>{report.createdAt.toLocaleDateString()}</TableCell>
-                              <TableCell>
-                                {report.status === "pending" && (
-                                  <div className="flex space-x-2">
-                                    <Button
-                                      size="sm"
-                                      className="shadow-elegant"
-                                      onClick={() => handleResolveReport(report.id)}
-                                    >
-                                      Resolve
-                                    </Button>
-                                    <Button size="sm" variant="outline" className="bg-background/50">
-                                      Dismiss
-                                    </Button>
-                                  </div>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
-          </main>
-
-          <Footer />
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center mx-auto mb-4">
+            <Heart className="w-5 h-5 text-white animate-pulse" />
+          </div>
+          <p className="text-gray-600">Loading admin panel...</p>
         </div>
       </div>
-    </AuthGuard>
+    )
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center px-4">
+        <Card className="w-full max-w-md text-center">
+          <CardContent className="pt-6">
+            <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h2>
+            <p className="text-gray-600 mb-4">You don't have permission to access the admin panel.</p>
+            <Link href="/dashboard">
+              <Button>Back to Dashboard</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white border-b px-6 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+              <Heart className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-gray-900">BeyondRounds Admin</h1>
+              <p className="text-sm text-gray-600">Administrative Dashboard</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link href="/dashboard">
+              <Button variant="ghost">Dashboard</Button>
+            </Link>
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                await supabase.auth.signOut()
+                router.push("/")
+              }}
+            >
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="p-6">
+        {/* Stats Overview */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Signups</CardTitle>
+              <Users className="w-4 h-4 text-blue-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats?.totalSignups || 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Verified</CardTitle>
+              <UserCheck className="w-4 h-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats?.verifiedUsers || 0}</div>
+              <p className="text-xs text-muted-foreground">{stats?.verificationRate.toFixed(1)}% rate</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Paid Users</CardTitle>
+              <CreditCard className="w-4 h-4 text-purple-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats?.paidUsers || 0}</div>
+              <p className="text-xs text-muted-foreground">{stats?.paymentRate.toFixed(1)}% rate</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Matches</CardTitle>
+              <Calendar className="w-4 h-4 text-orange-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats?.activeMatches || 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Messages</CardTitle>
+              <MessageSquare className="w-4 h-4 text-indigo-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats?.totalMessages || 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pending Reviews</CardTitle>
+              <Clock className="w-4 h-4 text-yellow-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{verifications.filter((v) => v.status === "pending").length}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Growth</CardTitle>
+              <TrendingUp className="w-4 h-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">+12%</div>
+              <p className="text-xs text-muted-foreground">This week</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Content Tabs */}
+        <Tabs defaultValue="verifications" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="verifications">
+              Verifications ({verifications.filter((v) => v.status === "pending").length})
+            </TabsTrigger>
+            <TabsTrigger value="matches">Matches</TabsTrigger>
+            <TabsTrigger value="users">Users</TabsTrigger>
+          </TabsList>
+
+          {/* Verifications Tab */}
+          <TabsContent value="verifications" className="space-y-6">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <Input
+                  placeholder="Search by name or email..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 border rounded-md text-sm"
+              >
+                <option value="all">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            <div className="grid gap-4">
+              {filteredVerifications.map((verification) => (
+                <Card key={verification.id}>
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="font-semibold text-gray-900">
+                            {verification.profiles.first_name} {verification.profiles.last_name}
+                          </h3>
+                          <Badge
+                            variant={
+                              verification.status === "approved"
+                                ? "default"
+                                : verification.status === "rejected"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {verification.status}
+                          </Badge>
+                        </div>
+
+                        <div className="text-sm text-gray-600 space-y-1">
+                          <p>
+                            <strong>Email:</strong> {verification.profiles.email}
+                          </p>
+                          <p>
+                            <strong>Specialty:</strong> {verification.profiles.specialty}
+                          </p>
+                          <p>
+                            <strong>City:</strong> {verification.profiles.city}
+                          </p>
+                          <p>
+                            <strong>Submitted:</strong>{" "}
+                            {formatDistanceToNow(new Date(verification.submitted_at), { addSuffix: true })}
+                          </p>
+                          {verification.reviewed_at && (
+                            <p>
+                              <strong>Reviewed:</strong>{" "}
+                              {formatDistanceToNow(new Date(verification.reviewed_at), { addSuffix: true })}
+                            </p>
+                          )}
+                          {verification.admin_notes && (
+                            <p>
+                              <strong>Notes:</strong> {verification.admin_notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setSelectedVerification(verification)}>
+                          <Eye className="w-4 h-4 mr-2" />
+                          Review
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* Matches Tab */}
+          <TabsContent value="matches" className="space-y-6">
+            <div className="grid gap-4">
+              {matches.map((match) => (
+                <Card key={match.id}>
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                          <h3 className="font-semibold text-gray-900">{match.group_name}</h3>
+                          <Badge variant={match.status === "active" ? "default" : "secondary"}>{match.status}</Badge>
+                        </div>
+
+                        <div className="text-sm text-gray-600 mb-3">
+                          <p>
+                            <strong>Week:</strong> {format(new Date(match.match_week), "MMM d, yyyy")}
+                          </p>
+                          <p>
+                            <strong>Members:</strong> {match.match_members.length}
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          {match.match_members.map((member, index) => (
+                            <div key={member.user_id} className="flex items-center gap-2 text-sm">
+                              <Avatar className="w-6 h-6">
+                                <AvatarFallback className="text-xs">
+                                  {member.profiles.first_name[0]}
+                                  {member.profiles.last_name[0]}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span>
+                                {member.profiles.first_name} {member.profiles.last_name}
+                              </span>
+                              <Badge variant="outline" className="text-xs">
+                                {member.profiles.specialty}
+                              </Badge>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <Link href={`/chat/${match.id}`}>
+                        <Button variant="outline" size="sm">
+                          <MessageSquare className="w-4 h-4 mr-2" />
+                          View Chat
+                        </Button>
+                      </Link>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* Users Tab */}
+          <TabsContent value="users" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>User Management</CardTitle>
+                <CardDescription>Manage user accounts, subscriptions, and verification status</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-gray-600">User management features coming soon...</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Verification Review Modal */}
+      {selectedVerification && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <CardHeader>
+              <CardTitle>
+                Review Verification - {selectedVerification.profiles.first_name}{" "}
+                {selectedVerification.profiles.last_name}
+              </CardTitle>
+              <CardDescription>Review the submitted documents and approve or reject the verification</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* User Info */}
+              <div className="grid md:grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
+                <div>
+                  <p>
+                    <strong>Name:</strong> {selectedVerification.profiles.first_name}{" "}
+                    {selectedVerification.profiles.last_name}
+                  </p>
+                  <p>
+                    <strong>Email:</strong> {selectedVerification.profiles.email}
+                  </p>
+                </div>
+                <div>
+                  <p>
+                    <strong>Specialty:</strong> {selectedVerification.profiles.specialty}
+                  </p>
+                  <p>
+                    <strong>City:</strong> {selectedVerification.profiles.city}
+                  </p>
+                </div>
+              </div>
+
+              {/* Documents */}
+              <div className="grid md:grid-cols-3 gap-4">
+                <div>
+                  <Label className="text-sm font-medium">ID Document</Label>
+                  <div className="mt-2 border rounded-lg overflow-hidden">
+                    <img
+                      src={selectedVerification.id_document_url || "/placeholder.svg"}
+                      alt="ID Document"
+                      className="w-full h-48 object-cover"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium">Selfie with ID</Label>
+                  <div className="mt-2 border rounded-lg overflow-hidden">
+                    <img
+                      src={selectedVerification.selfie_url || "/placeholder.svg"}
+                      alt="Selfie"
+                      className="w-full h-48 object-cover"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium">Medical License</Label>
+                  <div className="mt-2 border rounded-lg overflow-hidden">
+                    <img
+                      src={selectedVerification.license_url || "/placeholder.svg"}
+                      alt="Medical License"
+                      className="w-full h-48 object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Review Notes */}
+              <div>
+                <Label htmlFor="notes">Admin Notes (Optional)</Label>
+                <Textarea
+                  id="notes"
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  placeholder="Add any notes about this verification..."
+                  className="mt-2"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex justify-end gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedVerification(null)
+                    setReviewNotes("")
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => handleVerificationReview(selectedVerification.id, "rejected")}
+                >
+                  <XCircle className="w-4 h-4 mr-2" />
+                  Reject
+                </Button>
+                <Button onClick={() => handleVerificationReview(selectedVerification.id, "approved")}>
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  Approve
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
   )
 }

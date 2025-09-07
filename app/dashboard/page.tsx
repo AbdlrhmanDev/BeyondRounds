@@ -2,450 +2,329 @@
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AuthGuard } from "@/components/auth-guard"
-import { useProfile } from "@/hooks/use-profile"
-import { useToast } from "@/hooks/use-toast"
-import { Navigation } from "@/components/navigation"
-import { Footer } from "@/components/footer"
-import {
-  MessageCircle,
-  Users,
-  Calendar,
-  CreditCard,
-  Star,
-  MapPin,
-  Clock,
-  Heart,
-  Settings,
-  LogOut,
-  Sparkles,
-  TrendingUp,
-  Award,
-} from "lucide-react"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Heart, Users, MessageCircle, CheckCircle, Clock, AlertCircle, Settings } from "lucide-react"
 import Link from "next/link"
-import { mockUsers } from "@/lib/mock-data"
+import { createClient } from "@/lib/supabase/client"
+import { useRouter } from "next/navigation"
+import { formatDistanceToNow } from "date-fns"
 
-interface Group {
+interface UserProfile {
   id: string
-  theme: string
+  first_name: string
+  last_name: string
+  email: string
+  specialty: string
   city: string
-  members: any[]
-  status: "active" | "completed" | "upcoming"
-  createdAt: Date
-  meetingDate?: Date
-  feedbackSubmitted?: boolean
+  is_verified: boolean
+  is_paid: boolean
+}
+
+interface Match {
+  id: string
+  group_name: string
+  status: string
+  match_week: string
+  match_members: Array<{
+    profiles: {
+      first_name: string
+      last_name: string
+      specialty: string
+    }
+  }>
+  chat_messages: Array<{
+    content: string
+    created_at: string
+    message_type: string
+  }>
 }
 
 export default function DashboardPage() {
-  const { profile, signOut } = useProfile()
-  const { toast } = useToast()
-  const [currentGroup, setCurrentGroup] = useState<Group | null>(null)
-  const [upcomingGroups, setUpcomingGroups] = useState<Group[]>([])
-  const [pastGroups, setPastGroups] = useState<Group[]>([])
+  const [user, setUser] = useState<any>(null)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [matches, setMatches] = useState<Match[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const router = useRouter()
+  const supabase = createClient()
 
   useEffect(() => {
-    // Mock data - in real app this would come from Supabase
-    const mockCurrentGroup: Group = {
-      id: "group-1",
-      theme: "Food Enthusiasts",
-      city: "Berlin",
-      members: mockUsers.slice(0, 3),
-      status: "active",
-      createdAt: new Date("2024-01-15"),
-      meetingDate: new Date("2024-01-25"),
+    const loadDashboard = async () => {
+      try {
+        // Get current user
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser()
+        if (userError || !user) {
+          router.push("/auth/login")
+          return
+        }
+        setUser(user)
+
+        // Get user profile
+        const { data: profileData, error: profileError } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .single()
+
+        if (profileError) {
+          console.error("Error loading profile:", profileError)
+        } else {
+          setProfile(profileData)
+        }
+
+        // Get user's matches
+        const { data: matchesData, error: matchesError } = await supabase
+          .from("matches")
+          .select(`
+            id,
+            group_name,
+            status,
+            match_week,
+            match_members!inner(
+              profiles(first_name, last_name, specialty)
+            ),
+            chat_messages(
+              content,
+              created_at,
+              message_type
+            )
+          `)
+          .eq("match_members.user_id", user.id)
+          .order("match_week", { ascending: false })
+
+        if (matchesError) {
+          console.error("Error loading matches:", matchesError)
+        } else {
+          setMatches(matchesData || [])
+        }
+
+        setIsLoading(false)
+      } catch (error) {
+        console.error("Error loading dashboard:", error)
+        setIsLoading(false)
+      }
     }
 
-    const mockUpcoming: Group[] = [
-      {
-        id: "group-2",
-        theme: "Outdoor Adventures",
-        city: "Berlin",
-        members: mockUsers.slice(1, 4),
-        status: "upcoming",
-        createdAt: new Date("2024-01-20"),
-        meetingDate: new Date("2024-02-01"),
-      },
-    ]
+    loadDashboard()
+  }, [router, supabase])
 
-    const mockPast: Group[] = [
-      {
-        id: "group-3",
-        theme: "Art & Culture",
-        city: "Berlin",
-        members: mockUsers.slice(0, 3),
-        status: "completed",
-        createdAt: new Date("2024-01-01"),
-        meetingDate: new Date("2024-01-10"),
-        feedbackSubmitted: false,
-      },
-    ]
-
-    setCurrentGroup(mockCurrentGroup)
-    setUpcomingGroups(mockUpcoming)
-    setPastGroups(mockPast)
-  }, [])
-
-  const handleManageSubscription = () => {
-    toast({
-      title: "Stripe checkout coming soon",
-      description: "Subscription management will be available soon.",
-    })
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName[0]}${lastName[0]}`.toUpperCase()
   }
 
-  const handleBuyOneOff = () => {
-    toast({
-      title: "Stripe checkout coming soon",
-      description: "One-off purchase will be available soon.",
-    })
+  const getLastMessage = (match: Match) => {
+    if (!match.chat_messages || match.chat_messages.length === 0) {
+      return "No messages yet"
+    }
+
+    const lastMessage = match.chat_messages[match.chat_messages.length - 1]
+    const preview = lastMessage.content.length > 50 ? lastMessage.content.substring(0, 50) + "..." : lastMessage.content
+
+    return preview
   }
 
-  const handleSignOut = async () => {
-    await signOut()
-    toast({
-      title: "Signed out",
-      description: "You have been successfully signed out.",
-    })
+  const getLastMessageTime = (match: Match) => {
+    if (!match.chat_messages || match.chat_messages.length === 0) {
+      return ""
+    }
+
+    const lastMessage = match.chat_messages[match.chat_messages.length - 1]
+    return formatDistanceToNow(new Date(lastMessage.created_at), { addSuffix: true })
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center mx-auto mb-4">
+            <Heart className="w-5 h-5 text-white animate-pulse" />
+          </div>
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    )
   }
 
   return (
-    <AuthGuard>
-      <div className="min-h-screen relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-background via-muted/10 to-primary/5"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_80%,rgba(120,119,198,0.05),transparent_50%)]"></div>
-
-        <div className="relative z-10">
-          <Navigation />
-
-          <main className="container py-12">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between mb-12 space-y-4 md:space-y-0">
-              <div>
-                <div className="flex items-center space-x-3 mb-2">
-                  <div className="p-2 rounded-xl bg-primary/10">
-                    <Heart className="h-6 w-6 text-primary" />
-                  </div>
-                  <h1 className="text-4xl md:text-5xl font-heading font-bold">Welcome back, {profile?.first_name}!</h1>
-                </div>
-                <p className="text-xl text-muted-foreground flex items-center space-x-2">
-                  <span>{profile?.specialty}</span>
-                  <span className="w-1 h-1 bg-muted-foreground rounded-full"></span>
-                  <span>{profile?.city}</span>
-                </p>
-              </div>
-              <div className="flex items-center space-x-3">
-                <Button variant="outline" size="lg" className="bg-background/50 border-border/50" asChild>
-                  <Link href="/settings">
-                    <Settings className="h-5 w-5 mr-2" />
-                    Settings
-                  </Link>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="bg-background/50 border-border/50"
-                  onClick={handleSignOut}
-                >
-                  <LogOut className="h-5 w-5 mr-2" />
-                  Sign Out
-                </Button>
-              </div>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
+      {/* Header */}
+      <header className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+              <Heart className="w-5 h-5 text-white" />
             </div>
+            <span className="text-xl font-bold text-gray-900">BeyondRounds</span>
+          </Link>
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="sm">
+              <Settings className="w-4 h-4 mr-2" />
+              Settings
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                await supabase.auth.signOut()
+                router.push("/")
+              }}
+            >
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
 
-            <div className="grid lg:grid-cols-3 gap-8">
-              {/* Main Content */}
-              <div className="lg:col-span-2 space-y-8">
-                {/* Current Match */}
-                {currentGroup && (
-                  <Card className="shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm">
-                    <CardHeader className="pb-6">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <div className="p-3 rounded-xl bg-primary/10">
-                            <Sparkles className="h-6 w-6 text-primary" />
-                          </div>
-                          <div>
-                            <CardTitle className="text-2xl font-heading">This Week's Match</CardTitle>
-                            <CardDescription className="text-lg">{currentGroup.theme}</CardDescription>
-                          </div>
-                        </div>
-                        <Badge variant="secondary" className="px-4 py-2 text-sm font-medium">
-                          Active
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                      <div className="flex items-center space-x-6 text-muted-foreground">
-                        <div className="flex items-center space-x-2">
-                          <MapPin className="h-5 w-5 text-primary" />
-                          <span className="font-medium">{currentGroup.city}</span>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <Clock className="h-5 w-5 text-primary" />
-                          <span className="font-medium">Meeting: {currentGroup.meetingDate?.toLocaleDateString()}</span>
-                        </div>
-                      </div>
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        {/* Welcome Section */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome back, {profile?.first_name}!</h1>
+          <p className="text-gray-600">Your doctor networking dashboard</p>
+        </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {currentGroup.members.map((member) => (
-                          <div
-                            key={member.id}
-                            className="p-4 rounded-xl bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors"
-                          >
-                            <div className="flex items-center space-x-3 mb-3">
-                              <Avatar className="h-12 w-12">
-                                <AvatarImage src={member.avatar || "/placeholder.svg"} alt={member.firstName} />
-                                <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                                  {member.firstName[0]}
+        {/* Status Cards */}
+        <div className="grid md:grid-cols-3 gap-6 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Verification Status</CardTitle>
+              {profile?.is_verified ? (
+                <CheckCircle className="w-4 h-4 text-green-500" />
+              ) : (
+                <Clock className="w-4 h-4 text-yellow-500" />
+              )}
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{profile?.is_verified ? "Verified" : "Pending"}</div>
+              <p className="text-xs text-muted-foreground">
+                {profile?.is_verified ? "Your account is verified" : "Complete verification to start matching"}
+              </p>
+              {!profile?.is_verified && (
+                <Link href="/verify" className="mt-2 inline-block">
+                  <Button size="sm">Complete Verification</Button>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Subscription</CardTitle>
+              {profile?.is_paid ? (
+                <CheckCircle className="w-4 h-4 text-green-500" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-red-500" />
+              )}
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{profile?.is_paid ? "Active" : "Inactive"}</div>
+              <p className="text-xs text-muted-foreground">
+                {profile?.is_paid ? "Ready for weekly matches" : "Subscribe to start matching"}
+              </p>
+              {!profile?.is_paid && (
+                <Link href="/pricing" className="mt-2 inline-block">
+                  <Button size="sm">View Plans</Button>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Matches</CardTitle>
+              <Users className="w-4 h-4 text-blue-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{matches.length}</div>
+              <p className="text-xs text-muted-foreground">Groups you're part of</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Matches Section */}
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-bold text-gray-900">Your Groups</h2>
+            <Badge variant="secondary">Next matches: Thursday 4 PM</Badge>
+          </div>
+
+          {matches.length === 0 ? (
+            <Card>
+              <CardContent className="text-center py-12">
+                <Users className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">No matches yet</h3>
+                <p className="text-gray-600 mb-4">
+                  {!profile?.is_verified
+                    ? "Complete your verification to start getting matched with fellow doctors."
+                    : !profile?.is_paid
+                      ? "Subscribe to start receiving weekly matches."
+                      : "You'll receive your first matches on Thursday at 4 PM."}
+                </p>
+                {!profile?.is_verified ? (
+                  <Link href="/verify">
+                    <Button>Complete Verification</Button>
+                  </Link>
+                ) : !profile?.is_paid ? (
+                  <Link href="/pricing">
+                    <Button>View Subscription Plans</Button>
+                  </Link>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {matches.map((match) => (
+                <Card key={match.id} className="hover:shadow-md transition-shadow">
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                          <h3 className="font-semibold text-gray-900">{match.group_name}</h3>
+                          <Badge variant={match.status === "active" ? "default" : "secondary"}>{match.status}</Badge>
+                        </div>
+
+                        <div className="flex items-center gap-2 mb-3">
+                          <div className="flex -space-x-2">
+                            {match.match_members.slice(0, 4).map((member, index) => (
+                              <Avatar key={index} className="w-8 h-8 border-2 border-white">
+                                <AvatarFallback className="text-xs">
+                                  {getInitials(member.profiles.first_name, member.profiles.last_name)}
                                 </AvatarFallback>
                               </Avatar>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-base truncate">{member.firstName}</p>
-                                <p className="text-sm text-muted-foreground truncate">{member.specialty}</p>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              {member.interests.slice(0, 2).map((interest: string) => (
-                                <Badge key={interest} variant="outline" className="text-xs px-2 py-1">
-                                  {interest}
-                                </Badge>
-                              ))}
-                            </div>
+                            ))}
                           </div>
-                        ))}
+                          <span className="text-sm text-gray-600">{match.match_members.length} members</span>
+                        </div>
+
+                        <div className="text-sm text-gray-600 mb-2">
+                          <strong>Specialties:</strong>{" "}
+                          {[...new Set(match.match_members.map((m) => m.profiles.specialty))].join(", ")}
+                        </div>
+
+                        <div className="text-sm text-gray-500">
+                          <MessageCircle className="w-4 h-4 inline mr-1" />
+                          {getLastMessage(match)}
+                          {getLastMessageTime(match) && <span className="ml-2">• {getLastMessageTime(match)}</span>}
+                        </div>
                       </div>
 
-                      <Button
-                        size="lg"
-                        className="w-full text-base font-medium shadow-elegant hover:shadow-elegant-lg transition-all"
-                        asChild
-                      >
-                        <Link href={`/chat/${currentGroup.id}`}>
-                          <MessageCircle className="h-5 w-5 mr-2" />
-                          Open Group Chat
-                        </Link>
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Groups Tabs */}
-                <Card className="shadow-elegant-lg border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader>
-                    <CardTitle className="text-2xl font-heading flex items-center space-x-3">
-                      <Users className="h-6 w-6 text-primary" />
-                      <span>Your Groups</span>
-                    </CardTitle>
-                    <CardDescription className="text-lg">
-                      Manage your current and past group connections
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Tabs defaultValue="upcoming" className="w-full">
-                      <TabsList className="grid w-full grid-cols-2 h-12 bg-muted/30">
-                        <TabsTrigger value="upcoming" className="text-base font-medium">
-                          Upcoming
-                        </TabsTrigger>
-                        <TabsTrigger value="past" className="text-base font-medium">
-                          Past Groups
-                        </TabsTrigger>
-                      </TabsList>
-
-                      <TabsContent value="upcoming" className="space-y-4 mt-6">
-                        {upcomingGroups.length > 0 ? (
-                          upcomingGroups.map((group) => (
-                            <div
-                              key={group.id}
-                              className="flex items-center justify-between p-6 border border-border/50 rounded-xl bg-background/50 hover:bg-muted/30 transition-colors"
-                            >
-                              <div className="flex items-center space-x-4">
-                                <div className="flex -space-x-3">
-                                  {group.members.slice(0, 3).map((member) => (
-                                    <Avatar key={member.id} className="border-2 border-background h-12 w-12">
-                                      <AvatarImage src={member.avatar || "/placeholder.svg"} alt={member.firstName} />
-                                      <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                                        {member.firstName[0]}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                  ))}
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-lg">{group.theme}</p>
-                                  <p className="text-muted-foreground">
-                                    {group.city} • {group.meetingDate?.toLocaleDateString()}
-                                  </p>
-                                </div>
-                              </div>
-                              <Badge variant="outline" className="px-3 py-1">
-                                Upcoming
-                              </Badge>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="text-center py-12 text-muted-foreground">
-                            <div className="p-4 rounded-2xl bg-muted/30 w-fit mx-auto mb-4">
-                              <Users className="h-8 w-8" />
-                            </div>
-                            <p className="text-lg font-medium">No upcoming groups yet</p>
-                            <p className="text-sm">Your next match will appear here</p>
-                          </div>
-                        )}
-                      </TabsContent>
-
-                      <TabsContent value="past" className="space-y-4 mt-6">
-                        {pastGroups.length > 0 ? (
-                          pastGroups.map((group) => (
-                            <div
-                              key={group.id}
-                              className="flex items-center justify-between p-6 border border-border/50 rounded-xl bg-background/50"
-                            >
-                              <div className="flex items-center space-x-4">
-                                <div className="flex -space-x-3">
-                                  {group.members.slice(0, 3).map((member) => (
-                                    <Avatar key={member.id} className="border-2 border-background h-12 w-12">
-                                      <AvatarImage src={member.avatar || "/placeholder.svg"} alt={member.firstName} />
-                                      <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                                        {member.firstName[0]}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                  ))}
-                                </div>
-                                <div>
-                                  <p className="font-semibold text-lg">{group.theme}</p>
-                                  <p className="text-muted-foreground">
-                                    {group.city} • {group.meetingDate?.toLocaleDateString()}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center space-x-3">
-                                {!group.feedbackSubmitted && (
-                                  <Button variant="outline" size="sm" className="bg-background/50">
-                                    <Star className="h-4 w-4 mr-2" />
-                                    Feedback
-                                  </Button>
-                                )}
-                                <Badge variant="secondary" className="px-3 py-1">
-                                  Completed
-                                </Badge>
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="text-center py-12 text-muted-foreground">
-                            <div className="p-4 rounded-2xl bg-muted/30 w-fit mx-auto mb-4">
-                              <Calendar className="h-8 w-8" />
-                            </div>
-                            <p className="text-lg font-medium">No past groups yet</p>
-                            <p className="text-sm">Your completed groups will appear here</p>
-                          </div>
-                        )}
-                      </TabsContent>
-                    </Tabs>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Sidebar */}
-              <div className="space-y-6">
-                {/* Billing Card */}
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-3">
-                      <div className="p-2 rounded-lg bg-primary/10">
-                        <CreditCard className="h-5 w-5 text-primary" />
-                      </div>
-                      <span className="text-xl font-heading">Billing</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                      <span className="font-medium">Status:</span>
-                      <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200">
-                        Active
-                      </Badge>
-                    </div>
-                    <div className="space-y-3">
-                      <Button
-                        variant="outline"
-                        className="w-full bg-background/50 border-border/50 h-11 text-base font-medium"
-                        onClick={handleManageSubscription}
-                      >
-                        Manage Subscription
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full bg-background/50 border-border/50 h-11 text-base font-medium"
-                        onClick={handleBuyOneOff}
-                      >
-                        Buy One-Off Match
-                      </Button>
+                      <Link href={`/chat/${match.id}`}>
+                        <Button size="sm">
+                          <MessageCircle className="w-4 h-4 mr-2" />
+                          Chat
+                        </Button>
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>
-
-                {/* Quick Stats */}
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-3">
-                      <div className="p-2 rounded-lg bg-primary/10">
-                        <TrendingUp className="h-5 w-5 text-primary" />
-                      </div>
-                      <span className="text-xl font-heading">Your Stats</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                      <span className="font-medium">Groups Joined:</span>
-                      <span className="text-xl font-bold text-primary">3</span>
-                    </div>
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                      <span className="font-medium">Connections Made:</span>
-                      <span className="text-xl font-bold text-primary">8</span>
-                    </div>
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                      <span className="font-medium">This Month:</span>
-                      <span className="text-xl font-bold text-primary">2</span>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Next Steps */}
-                <Card className="shadow-elegant border-0 bg-background/80 backdrop-blur-sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-3">
-                      <div className="p-2 rounded-lg bg-primary/10">
-                        <Award className="h-5 w-5 text-primary" />
-                      </div>
-                      <span className="text-xl font-heading">Next Steps</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="space-y-3">
-                      <div className="flex items-center space-x-3 p-3 rounded-lg bg-muted/30">
-                        <div className="w-2 h-2 bg-primary rounded-full"></div>
-                        <span className="font-medium">Join your group chat</span>
-                      </div>
-                      <div className="flex items-center space-x-3 p-3 rounded-lg bg-muted/30">
-                        <div className="w-2 h-2 bg-primary rounded-full"></div>
-                        <span className="font-medium">Plan your meetup</span>
-                      </div>
-                      <div className="flex items-center space-x-3 p-3 rounded-lg bg-muted/30">
-                        <div className="w-2 h-2 bg-primary rounded-full"></div>
-                        <span className="font-medium">Complete feedback after meeting</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+              ))}
             </div>
-          </main>
-
-          <Footer />
+          )}
         </div>
       </div>
-    </AuthGuard>
+    </div>
   )
 }

@@ -1,236 +1,286 @@
-import { Navigation } from "@/components/navigation"
-import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Heart, Users, MessageCircle, MapPin, Star, CheckCircle, ArrowRight, Sparkles } from "lucide-react"
+import { CheckCircle, Users, MessageCircle, Shield, Heart } from "lucide-react"
 import Link from "next/link"
 
-export default function HomePage() {
-  const cities = [
-    { name: "Berlin", count: "120+ doctors" },
-    { name: "Hamburg", count: "85+ doctors" },
-    { name: "Munich", count: "95+ doctors" },
-    { name: "Frankfurt", count: "70+ doctors" },
-    { name: "Cologne", count: "60+ doctors" },
-    { name: "Stuttgart", count: "45+ doctors" },
-  ]
-
-  const steps = [
-    {
-      icon: CheckCircle,
-      title: "Verify Your License",
-      description: "Quick medical license verification to ensure our community stays doctor-only.",
-    },
-    {
-      icon: Users,
-      title: "Complete Your Profile",
-      description: "Tell us about your interests, specialty, and what kind of social activities you enjoy.",
-    },
-    {
-      icon: Heart,
-      title: "Get Matched",
-      description: "Our algorithm creates small groups of 3-4 doctors based on compatibility and interests.",
-    },
-    {
-      icon: MessageCircle,
-      title: "Connect & Meet",
-      description: "Chat with your group, plan activities, and build meaningful friendships.",
-    },
-  ]
-
+export default function LandingPage() {
   return (
-    <div className="min-h-screen">
-      <Navigation />
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
+      {/* Header */}
+      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+              <Heart className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-xl font-bold text-gray-900">BeyondRounds</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link href="/auth/login">
+              <Button variant="ghost">Sign In</Button>
+            </Link>
+            <Link href="/join">
+              <Button>Join Now</Button>
+            </Link>
+          </div>
+        </div>
+      </header>
 
       {/* Hero Section */}
-      <section className="relative py-24 md:py-32 overflow-hidden">
-        <div className="container relative text-center">
-          <Badge variant="secondary" className="mb-8 px-4 py-2 text-sm font-medium shadow-elegant">
-            <Sparkles className="w-4 h-4 mr-2" />
-            For Medical Professionals Only
-          </Badge>
-          <h1 className="font-heading text-5xl md:text-7xl font-black mb-8 text-balance leading-tight">
-            Where Doctors Meet
-            <span className="text-emerald-600 block mt-2"> Beyond the Hospital</span>
+      <section className="py-20 px-4">
+        <div className="container mx-auto text-center max-w-4xl">
+          <Badge className="mb-6 bg-blue-100 text-blue-700 hover:bg-blue-100">Where doctors become friends</Badge>
+          <h1 className="text-5xl font-bold text-gray-900 mb-6 text-balance">
+            Connect with Fellow Doctors in Your City
           </h1>
-          <p className="text-xl md:text-2xl text-muted-foreground mb-12 max-w-3xl mx-auto text-pretty leading-relaxed">
-            Join a premium social club connecting medical professionals for meaningful relationships, shared
-            experiences, and life beyond medicine.
+          <p className="text-xl text-gray-600 mb-8 text-pretty max-w-2xl mx-auto">
+            Join verified medical professionals for meaningful connections, shared experiences, and lasting friendships
+            beyond the hospital walls.
           </p>
-          <div className="flex flex-col sm:flex-row gap-6 justify-center">
-            <Button size="lg" className="text-lg px-8 py-6 shadow-elegant-lg group" asChild>
-              <Link href="/auth/signup">
-                Join Now
-                <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </Button>
-            <Button size="lg" variant="outline" className="text-lg px-8 py-6 shadow-elegant bg-transparent" asChild>
-              <Link href="/how-it-works">How it Works</Link>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Link href="/join">
+              <Button size="lg" className="bg-blue-600 hover:bg-blue-700">
+                Start Connecting Today
+              </Button>
+            </Link>
+            <Button size="lg" variant="outline">
+              Learn More
             </Button>
           </div>
+          <p className="text-sm text-gray-500 mt-4">30-Day Friendship Guarantee • Verified Doctors Only</p>
         </div>
       </section>
 
-      {/* How it Works */}
-      <section className="py-24">
-        <div className="container">
-          <div className="text-center mb-20">
-            <h2 className="font-heading text-4xl md:text-5xl font-bold mb-6 text-balance">Simple Steps to Connect</h2>
-            <p className="text-xl text-muted-foreground max-w-2xl mx-auto text-pretty">
-              From verification to meaningful connections in just a few steps
+      {/* How It Works */}
+      <section className="py-16 px-4 bg-white">
+        <div className="container mx-auto max-w-6xl">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">How BeyondRounds Works</h2>
+            <p className="text-gray-600 max-w-2xl mx-auto">
+              Our intelligent matching system connects you with like-minded medical professionals in your area.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {steps.map((step, index) => (
-              <Card
-                key={index}
-                className="text-center shadow-elegant hover:shadow-elegant-lg transition-all duration-300 hover:-translate-y-1 border-0"
-              >
-                <CardContent className="pt-8 pb-6 px-6">
-                  <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-primary/20 transition-colors">
-                    <step.icon className="w-8 h-8 text-primary" />
-                  </div>
-                  <h3 className="font-heading font-semibold text-lg mb-3">{step.title}</h3>
-                  <p className="text-muted-foreground leading-relaxed">{step.description}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Cities Section */}
-      <section className="py-20">
-        <div className="container">
-          <div className="text-center mb-16">
-            <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">Active in Major Cities</h2>
-            <p className="text-lg text-muted-foreground">Growing communities of medical professionals across Germany</p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {cities.map((city) => (
-              <Card key={city.name} className="hover:shadow-md transition-shadow border-0">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <MapPin className="w-5 h-5 text-primary" />
-                      <div>
-                        <h3 className="font-semibold">{city.name}</h3>
-                        <p className="text-sm text-muted-foreground">{city.count}</p>
-                      </div>
-                    </div>
-                    <Badge variant="secondary">Active</Badge>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-20">
-        <div className="container">
-          <div className="text-center mb-16">
-            <h2 className="font-heading text-3xl md:text-4xl font-bold mb-4">What Doctors Are Saying</h2>
-          </div>
-
           <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                name: "Dr. Sarah M.",
-                specialty: "Cardiology",
-                content:
-                  "Finally found my tribe! The connections I've made through BeyondRounds have enriched my life beyond measure.",
-                rating: 5,
-              },
-              {
-                name: "Dr. Michael K.",
-                specialty: "Emergency Medicine",
-                content:
-                  "Great way to meet like-minded colleagues outside the hospital setting. The group activities are always fun.",
-                rating: 5,
-              },
-              {
-                name: "Dr. Lisa R.",
-                specialty: "Pediatrics",
-                content:
-                  "Love how easy it is to connect with other doctors who share similar interests. Highly recommend!",
-                rating: 5,
-              },
-            ].map((testimonial, index) => (
-              <Card key={index} className="border-0">
-                <CardContent className="p-6">
-                  <div className="flex mb-4">
-                    {[...Array(testimonial.rating)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-primary text-primary" />
-                    ))}
-                  </div>
-                  <p className="text-muted-foreground mb-4">"{testimonial.content}"</p>
-                  <div>
-                    <p className="font-semibold">{testimonial.name}</p>
-                    <p className="text-sm text-muted-foreground">{testimonial.specialty}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+            <Card className="text-center border-0 shadow-lg">
+              <CardHeader>
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mx-auto mb-4">
+                  <Shield className="w-6 h-6 text-blue-600" />
+                </div>
+                <CardTitle>1. Get Verified</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription>
+                  Upload your medical license and ID for quick verification. We ensure all members are legitimate
+                  healthcare professionals.
+                </CardDescription>
+              </CardContent>
+            </Card>
+
+            <Card className="text-center border-0 shadow-lg">
+              <CardHeader>
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4">
+                  <Users className="w-6 h-6 text-green-600" />
+                </div>
+                <CardTitle>2. Smart Matching</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription>
+                  Our algorithm matches you with 2-3 doctors based on specialty, interests, location, and availability
+                  every Thursday.
+                </CardDescription>
+              </CardContent>
+            </Card>
+
+            <Card className="text-center border-0 shadow-lg">
+              <CardHeader>
+                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-4">
+                  <MessageCircle className="w-6 h-6 text-purple-600" />
+                </div>
+                <CardTitle>3. Connect & Meet</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription>
+                  Chat with your matches, plan meetups, and build lasting friendships with fellow medical professionals.
+                </CardDescription>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="py-16 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">Why Doctors Choose BeyondRounds</h2>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-8">
+            <div className="space-y-6">
+              <div className="flex gap-4">
+                <CheckCircle className="w-6 h-6 text-green-500 flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Verified Medical Professionals Only</h3>
+                  <p className="text-gray-600">
+                    Connect with confidence knowing every member is a verified healthcare professional.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <CheckCircle className="w-6 h-6 text-green-500 flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">AI-Powered Matching</h3>
+                  <p className="text-gray-600">
+                    Smart algorithm considers specialty, interests, location, and schedule compatibility.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <CheckCircle className="w-6 h-6 text-green-500 flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Private Group Chats</h3>
+                  <p className="text-gray-600">
+                    Secure, private conversations with your matches facilitated by our AI assistant.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <div className="flex gap-4">
+                <CheckCircle className="w-6 h-6 text-green-500 flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Weekly Fresh Matches</h3>
+                  <p className="text-gray-600">
+                    New connections every Thursday, expanding your professional and social network.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <CheckCircle className="w-6 h-6 text-green-500 flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Local Focus</h3>
+                  <p className="text-gray-600">Meet doctors in your city for real-world connections and friendships.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <CheckCircle className="w-6 h-6 text-green-500 flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">30-Day Guarantee</h3>
+                  <p className="text-gray-600">
+                    Not satisfied? Get your money back within 30 days, no questions asked.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* CTA Section */}
-      <section className="relative py-32 overflow-hidden">
-        <div className="absolute inset-0 gradient-medical"></div>
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/20 via-transparent to-accent/20"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_70%,rgba(21,128,61,0.15),transparent_60%)]"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(132,204,22,0.1),transparent_50%)]"></div>
-
-        <div className="container relative">
-          <Card className="max-w-4xl mx-auto shadow-medical border-0 bg-card/95 backdrop-blur-sm">
-            <CardContent className="pt-16 pb-16 px-12 text-center">
-              <div className="flex justify-center mb-8">
-                <div className="p-6 rounded-3xl bg-primary/10 shadow-elegant">
-                  <Heart className="h-12 w-12 text-primary" />
-                </div>
-              </div>
-
-              <h2 className="font-heading text-4xl md:text-6xl font-bold mb-8 text-balance text-foreground">
-                Ready to Connect?
-              </h2>
-
-              <p className="text-xl md:text-2xl text-muted-foreground mb-12 max-w-2xl mx-auto text-pretty leading-relaxed">
-                Join hundreds of medical professionals building meaningful connections beyond the hospital.
-              </p>
-
-              <div className="flex flex-col sm:flex-row gap-6 justify-center">
-                <Button
-                  size="lg"
-                  className="text-lg px-10 py-7 shadow-elegant-lg hover:shadow-medical group bg-primary hover:bg-primary/90 text-primary-foreground"
-                  asChild
-                >
-                  <Link href="/auth/signup">
-                    Get Started Today
-                    <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </Button>
-
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="text-lg px-10 py-7 shadow-elegant bg-background/80 border-primary/20 hover:bg-primary/5"
-                  asChild
-                >
-                  <Link href="/how-it-works">Learn More</Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+      <section className="py-20 px-4 bg-blue-600">
+        <div className="container mx-auto text-center max-w-3xl">
+          <h2 className="text-4xl font-bold text-white mb-6">Ready to Build Meaningful Connections?</h2>
+          <p className="text-xl text-blue-100 mb-8">
+            Join hundreds of doctors who have found their professional community through BeyondRounds.
+          </p>
+          <Link href="/join">
+            <Button size="lg" className="bg-white text-blue-600 hover:bg-gray-100">
+              Get Started Today
+            </Button>
+          </Link>
         </div>
       </section>
 
-      <Footer />
+      {/* Footer */}
+      <footer className="bg-gray-900 text-white py-12 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="grid md:grid-cols-4 gap-8">
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                  <Heart className="w-5 h-5 text-white" />
+                </div>
+                <span className="text-xl font-bold">BeyondRounds</span>
+              </div>
+              <p className="text-gray-400">Where doctors become friends.</p>
+            </div>
+
+            <div>
+              <h4 className="font-semibold mb-4">Product</h4>
+              <ul className="space-y-2 text-gray-400">
+                <li>
+                  <Link href="/pricing" className="hover:text-white">
+                    Pricing
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/how-it-works" className="hover:text-white">
+                    How It Works
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/guarantee" className="hover:text-white">
+                    30-Day Guarantee
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-semibold mb-4">Support</h4>
+              <ul className="space-y-2 text-gray-400">
+                <li>
+                  <Link href="/help" className="hover:text-white">
+                    Help Center
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="hover:text-white">
+                    Contact Us
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/privacy" className="hover:text-white">
+                    Privacy Policy
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-semibold mb-4">Company</h4>
+              <ul className="space-y-2 text-gray-400">
+                <li>
+                  <Link href="/about" className="hover:text-white">
+                    About
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/careers" className="hover:text-white">
+                    Careers
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="hover:text-white">
+                    Terms of Service
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
+            <p>&copy; 2024 BeyondRounds. All rights reserved.</p>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

@@ -54,7 +54,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
-    return NextResponse.json({ success: true, user: data.user })
+    // Check if user has completed onboarding
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("is_verified, city, specialty, gender")
+      .eq("id", data.user.id)
+      .single()
+
+    let redirectPath = "/dashboard"
+    
+    if (profile) {
+      if (!profile.is_verified) {
+        redirectPath = "/verify"
+      } else if (!profile.city || !profile.specialty || !profile.gender) {
+        redirectPath = "/onboarding"
+      }
+    } else {
+      // Profile doesn't exist, redirect to onboarding
+      redirectPath = "/onboarding"
+    }
+
+    return NextResponse.json({ 
+      success: true, 
+      user: data.user,
+      redirect: redirectPath
+    })
   } catch (error) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

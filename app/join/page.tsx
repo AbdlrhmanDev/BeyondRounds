@@ -134,9 +134,25 @@ export default function JoinPage() {
 
       if (authError) throw authError
 
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-
       if (authData.user) {
+        // First create the basic profile
+        const { error: createProfileError } = await supabase
+          .from("profiles")
+          .insert({
+            id: authData.user.id,
+            email: authData.user.email!,
+            first_name: formData.firstName,
+            last_name: formData.lastName,
+            is_verified: false,
+            is_paid: false,
+          })
+
+        if (createProfileError) {
+          console.error("[v0] Profile creation error:", createProfileError)
+          throw new Error("Failed to create profile")
+        }
+
+        // Then update with additional information
         const { error: profileError } = await supabase
           .from("profiles")
           .update({
@@ -155,7 +171,7 @@ export default function JoinPage() {
           throw new Error("Failed to save profile information")
         }
 
-        console.log("[v0] Profile updated successfully for user:", authData.user.id)
+        console.log("[v0] Profile created and updated successfully for user:", authData.user.id)
       }
 
       router.push("/auth/sign-up-success")

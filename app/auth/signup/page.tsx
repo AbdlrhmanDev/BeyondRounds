@@ -76,11 +76,41 @@ export default function SignupPage() {
       })
 
       if (error) {
-        setError(error.message)
+        if (error.message.includes("User already registered")) {
+          setError("An account with this email already exists. Please sign in instead.")
+        } else if (error.message.includes("Invalid email")) {
+          setError("Please enter a valid email address.")
+        } else if (error.message.includes("Password")) {
+          setError("Password must be at least 6 characters long.")
+        } else {
+          setError(error.message)
+        }
         return
       }
 
       if (data.user) {
+        // Manually create profile if user was created successfully
+        try {
+          const { error: profileError } = await supabase
+            .from("profiles")
+            .insert({
+              id: data.user.id,
+              email: data.user.email!,
+              first_name: formData.firstName,
+              last_name: formData.lastName,
+              is_verified: false,
+              is_paid: false,
+            })
+
+          if (profileError) {
+            console.log("Profile creation error:", profileError)
+            // Don't throw error here, just log it - user is still created
+          }
+        } catch (profileErr) {
+          console.log("Profile creation failed:", profileErr)
+          // Don't throw error here, just log it - user is still created
+        }
+
         toast({
           title: "Account created!",
           description: "Please check your email to verify your account.",

@@ -33,7 +33,7 @@ export default function Page() {
         email,
         password,
         options: {
-          emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/dashboard`,
+          emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`,
           data: {
             first_name: firstName,
             last_name: lastName,
@@ -48,12 +48,50 @@ export default function Page() {
 
       console.log("[v0] Sign-up successful, user created:", data.user?.id)
 
+      // Manually create profile if user was created successfully
+      if (data.user) {
+        try {
+          const { error: profileError } = await supabase
+            .from("profiles")
+            .insert({
+              id: data.user.id,
+              email: data.user.email!,
+              first_name: firstName,
+              last_name: lastName,
+              is_verified: false,
+              is_paid: false,
+            })
+
+          if (profileError) {
+            console.log("[v0] Profile creation error:", profileError)
+            // Don't throw error here, just log it - user is still created
+          } else {
+            console.log("[v0] Profile created successfully")
+          }
+        } catch (profileErr) {
+          console.log("[v0] Profile creation failed:", profileErr)
+          // Don't throw error here, just log it - user is still created
+        }
+      }
+
       setTimeout(() => {
         router.push("/auth/sign-up-success")
       }, 500)
     } catch (error: unknown) {
       console.log("[v0] Sign-up failed:", error)
-      setError(error instanceof Error ? error.message : "An error occurred during sign-up")
+      if (error instanceof Error) {
+        if (error.message.includes("User already registered")) {
+          setError("An account with this email already exists. Please sign in instead.")
+        } else if (error.message.includes("Invalid email")) {
+          setError("Please enter a valid email address.")
+        } else if (error.message.includes("Password")) {
+          setError("Password must be at least 6 characters long.")
+        } else {
+          setError(error.message)
+        }
+      } else {
+        setError("Database error saving new user")
+      }
     } finally {
       setIsLoading(false)
     }

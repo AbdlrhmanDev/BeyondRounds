@@ -11,25 +11,19 @@ import { useToast } from "@/hooks/use-toast"
 import { ChevronLeft, ChevronRight, Loader2, Heart, Sparkles } from "lucide-react"
 import { CitySpecialtyStep } from "@/components/onboarding/city-specialty-step"
 import { InterestsStep } from "@/components/onboarding/interests-step"
-import { FandomsStep } from "@/components/onboarding/fandoms-step"
-import { SocialPreferenceStep } from "@/components/onboarding/social-preference-step"
 import { AvailabilityStep } from "@/components/onboarding/availability-step"
-import { MatchingPreferenceStep } from "@/components/onboarding/matching-preference-step"
+import { BioStep } from "@/components/onboarding/bio-step"
 
 interface OnboardingData {
   city: string
   specialty: string
+  gender: string
   interests: string[]
-  fandom: string
-  socialPreference: string
-  availability: {
-    days: string[]
-    timePreference: string
-  }
-  matchingPreference: string
+  availability_slots: string[]
+  bio: string
 }
 
-const TOTAL_STEPS = 6
+const TOTAL_STEPS = 4
 
 export default function OnboardingPage() {
   const [currentStep, setCurrentStep] = useState(1)
@@ -37,14 +31,10 @@ export default function OnboardingPage() {
   const [data, setData] = useState<OnboardingData>({
     city: "",
     specialty: "",
+    gender: "",
     interests: [],
-    fandom: "",
-    socialPreference: "",
-    availability: {
-      days: [],
-      timePreference: "",
-    },
-    matchingPreference: "",
+    availability_slots: [],
+    bio: "",
   })
 
   const { updateProfile } = useProfile()
@@ -70,17 +60,13 @@ export default function OnboardingPage() {
   const canProceed = () => {
     switch (currentStep) {
       case 1:
-        return data.city && data.specialty
+        return data.city && data.specialty && data.gender
       case 2:
         return data.interests.length > 0
       case 3:
-        return data.fandom
+        return data.availability_slots.length > 0
       case 4:
-        return data.socialPreference
-      case 5:
-        return data.availability.days.length > 0 && data.availability.timePreference
-      case 6:
-        return data.matchingPreference
+        return data.bio.length > 0
       default:
         return false
     }
@@ -93,13 +79,11 @@ export default function OnboardingPage() {
       const { error } = await updateProfile({
         city: data.city,
         specialty: data.specialty,
+        gender: data.gender,
         interests: data.interests,
-        fandom: data.fandom,
-        social_preference: data.socialPreference,
-        availability_days: data.availability.days,
-        availability_time: data.availability.timePreference,
-        matching_preference: data.matchingPreference,
-        onboarding_completed: true,
+        availability_slots: data.availability_slots,
+        bio: data.bio,
+        updated_at: new Date().toISOString(),
       })
 
       if (error) {
@@ -135,13 +119,9 @@ export default function OnboardingPage() {
       case 2:
         return <InterestsStep data={data} updateData={updateData} />
       case 3:
-        return <FandomsStep data={data} updateData={updateData} />
-      case 4:
-        return <SocialPreferenceStep data={data} updateData={updateData} />
-      case 5:
         return <AvailabilityStep data={data} updateData={updateData} />
-      case 6:
-        return <MatchingPreferenceStep data={data} updateData={updateData} />
+      case 4:
+        return <BioStep data={data} updateData={updateData} />
       default:
         return null
     }
@@ -154,13 +134,9 @@ export default function OnboardingPage() {
       case 2:
         return "Your Interests"
       case 3:
-        return "Sports Preferences"
-      case 4:
-        return "Social Activities"
-      case 5:
         return "Availability"
-      case 6:
-        return "Matching Preferences"
+      case 4:
+        return "Bio"
       default:
         return ""
     }
@@ -173,13 +149,9 @@ export default function OnboardingPage() {
       case 2:
         return "Select the activities and topics that interest you most"
       case 3:
-        return "Any favorite football teams or sports preferences?"
-      case 4:
-        return "What kind of social activities do you enjoy?"
-      case 5:
         return "When are you typically available to meet?"
-      case 6:
-        return "How would you like to be matched with other doctors?"
+      case 4:
+        return "Tell us a bit about yourself"
       default:
         return ""
     }

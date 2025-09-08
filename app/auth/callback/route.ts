@@ -32,14 +32,38 @@ export async function GET(request: Request) {
 
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      // Get user profile to determine redirect
+      const { data: { user } } = await supabase.auth.getUser()
+      
+      let redirectPath = next
+      
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("is_verified, city, specialty, gender")
+          .eq("id", user.id)
+          .single()
+
+        if (profile) {
+          if (!profile.is_verified) {
+            redirectPath = "/verify"
+          } else if (!profile.city || !profile.specialty || !profile.gender) {
+            redirectPath = "/onboarding"
+          }
+        } else {
+          // Profile doesn't exist, redirect to onboarding
+          redirectPath = "/onboarding"
+        }
+      }
+
       const forwardedHost = request.headers.get("x-forwarded-host")
       const isLocalEnv = process.env.NODE_ENV === "development"
       if (isLocalEnv) {
-        return NextResponse.redirect(`${origin}${next}`)
+        return NextResponse.redirect(`${origin}${redirectPath}`)
       } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`)
+        return NextResponse.redirect(`https://${forwardedHost}${redirectPath}`)
       } else {
-        return NextResponse.redirect(`${origin}${next}`)
+        return NextResponse.redirect(`${origin}${redirectPath}`)
       }
     }
   }

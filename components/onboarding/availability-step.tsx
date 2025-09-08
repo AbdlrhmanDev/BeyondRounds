@@ -9,14 +9,10 @@ import { Calendar, Clock } from "lucide-react"
 interface OnboardingData {
   city: string
   specialty: string
+  gender: string
   interests: string[]
-  fandom: string
-  socialPreference: string
-  availability: {
-    days: string[]
-    timePreference: string
-  }
-  matchingPreference: string
+  availability_slots: string[]
+  bio: string
 }
 
 interface AvailabilityStepProps {
@@ -24,37 +20,44 @@ interface AvailabilityStepProps {
   updateData: (data: Partial<OnboardingData>) => void
 }
 
-const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+const AVAILABILITY_SLOTS = [
+  "Monday Morning",
+  "Monday Afternoon", 
+  "Monday Evening",
+  "Tuesday Morning",
+  "Tuesday Afternoon",
+  "Tuesday Evening",
+  "Wednesday Morning",
+  "Wednesday Afternoon",
+  "Wednesday Evening",
+  "Thursday Morning",
+  "Thursday Afternoon",
+  "Thursday Evening",
+  "Friday Morning",
+  "Friday Afternoon",
+  "Friday Evening",
+  "Saturday Morning",
+  "Saturday Afternoon",
+  "Saturday Evening",
+  "Sunday Morning",
+  "Sunday Afternoon",
+  "Sunday Evening"
+]
 
 export function AvailabilityStep({ data, updateData }: AvailabilityStepProps) {
-  const toggleDay = (day: string) => {
-    const currentDays = data.availability.days
-    const isSelected = currentDays.includes(day)
+  const toggleSlot = (slot: string) => {
+    const currentSlots = data.availability_slots
+    const isSelected = currentSlots.includes(slot)
 
     if (isSelected) {
       updateData({
-        availability: {
-          ...data.availability,
-          days: currentDays.filter((d) => d !== day),
-        },
+        availability_slots: currentSlots.filter((s) => s !== slot),
       })
     } else {
       updateData({
-        availability: {
-          ...data.availability,
-          days: [...currentDays, day],
-        },
+        availability_slots: [...currentSlots, slot],
       })
     }
-  }
-
-  const setTimePreference = (timePreference: string) => {
-    updateData({
-      availability: {
-        ...data.availability,
-        timePreference,
-      },
-    })
   }
 
   return (
@@ -65,63 +68,34 @@ export function AvailabilityStep({ data, updateData }: AvailabilityStepProps) {
         </p>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8">
-        <div className="space-y-4">
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <Calendar className="h-5 w-5 text-primary" />
-            </div>
-            <Label className="text-lg font-medium">Available Days</Label>
+      <div className="space-y-4">
+        <div className="flex items-center space-x-3 mb-4">
+          <div className="p-2 rounded-lg bg-primary/10">
+            <Calendar className="h-5 w-5 text-primary" />
           </div>
-          <p className="text-sm text-muted-foreground mb-4">Select all days when you're available</p>
-          <div className="space-y-3">
-            {DAYS_OF_WEEK.map((day) => {
-              const isSelected = data.availability.days.includes(day)
-              return (
-                <div
-                  key={day}
-                  className="flex items-center space-x-3 p-3 rounded-lg border border-border/50 bg-background/50 hover:bg-muted/30 transition-colors"
-                >
-                  <Checkbox
-                    id={day}
-                    checked={isSelected}
-                    onCheckedChange={() => toggleDay(day)}
-                    className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                  />
-                  <Label htmlFor={day} className="text-base font-medium cursor-pointer flex-1">
-                    {day}
-                  </Label>
-                </div>
-              )
-            })}
-          </div>
+          <Label className="text-lg font-medium">Available Time Slots</Label>
         </div>
-
-        <div className="space-y-4">
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <Clock className="h-5 w-5 text-primary" />
-            </div>
-            <Label className="text-lg font-medium">Preferred Time</Label>
-          </div>
-          <p className="text-sm text-muted-foreground mb-4">When do you prefer to meet?</p>
-          <RadioGroup value={data.availability.timePreference} onValueChange={setTimePreference} className="space-y-3">
-            {mockTimePreferences.map((time) => (
+        <p className="text-sm text-muted-foreground mb-4">Select all time slots when you're available</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {AVAILABILITY_SLOTS.map((slot) => {
+            const isSelected = data.availability_slots.includes(slot)
+            return (
               <div
-                key={time}
+                key={slot}
                 className="flex items-center space-x-3 p-3 rounded-lg border border-border/50 bg-background/50 hover:bg-muted/30 transition-colors"
               >
-                <RadioGroupItem
-                  value={time}
-                  id={time}
-                  className="border-border data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                <Checkbox
+                  id={slot}
+                  checked={isSelected}
+                  onCheckedChange={() => toggleSlot(slot)}
+                  className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                 />
-                <Label htmlFor={time} className="text-base font-medium cursor-pointer flex-1">
-                  {time}
+                <Label htmlFor={slot} className="text-sm font-medium cursor-pointer flex-1">
+                  {slot}
                 </Label>
               </div>
-            ))}
-          </RadioGroup>
+            )
+          })}
         </div>
       </div>
     </div>

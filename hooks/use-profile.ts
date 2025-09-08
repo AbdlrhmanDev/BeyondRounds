@@ -11,10 +11,13 @@ interface Profile {
   email: string
   city?: string
   specialty?: string
+  gender?: string
+  gender_preference?: string
   interests?: string[]
-  verified_status: "pending" | "approved" | "rejected"
-  onboarding_completed: boolean
-  role: "user" | "admin"
+  availability_slots?: string[]
+  bio?: string
+  is_verified?: boolean
+  is_paid?: boolean
   created_at: string
   updated_at: string
 }
@@ -47,9 +50,8 @@ export function useProfile() {
                   email: user.email!,
                   first_name: user.user_metadata?.first_name || "",
                   last_name: user.user_metadata?.last_name || "",
-                  verified_status: "pending",
-                  onboarding_completed: false,
-                  role: "user",
+                  is_verified: false,
+                  is_paid: false,
                 })
                 .select()
                 .single()
@@ -120,8 +122,7 @@ export function useProfile() {
     updateProfile,
     signOut,
     isAuthenticated: !!user,
-    isVerified: profile?.verified_status === "approved",
-    isOnboardingComplete: profile?.onboarding_completed || false,
-    isAdmin: profile?.role === "admin",
+    isVerified: profile?.is_verified || false,
+    isPaid: profile?.is_paid || false,
   }
 }

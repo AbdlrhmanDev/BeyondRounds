@@ -49,6 +49,33 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  // If user is logged in, check if they need to complete onboarding
+  if (user && request.nextUrl.pathname !== "/onboarding" && request.nextUrl.pathname !== "/verify") {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("is_verified, city, specialty, gender")
+      .eq("id", user.id)
+      .single()
+
+    if (profile) {
+      if (!profile.is_verified && request.nextUrl.pathname !== "/verify") {
+        const url = request.nextUrl.clone()
+        url.pathname = "/verify"
+        return NextResponse.redirect(url)
+      } else if (!profile.city || !profile.specialty || !profile.gender) {
+        // Check if essential profile fields are missing
+        const url = request.nextUrl.clone()
+        url.pathname = "/onboarding"
+        return NextResponse.redirect(url)
+      }
+    } else if (request.nextUrl.pathname !== "/onboarding") {
+      // Profile doesn't exist, redirect to onboarding
+      const url = request.nextUrl.clone()
+      url.pathname = "/onboarding"
+      return NextResponse.redirect(url)
+    }
+  }
+
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
   // If you're creating a new response object with NextResponse.next() make sure to:
   // 1. Pass the request in it, like so:

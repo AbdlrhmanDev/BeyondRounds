@@ -3,19 +3,15 @@
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { mockCities, mockSpecialties } from "@/lib/mock-data"
-import { MapPin, Stethoscope } from "lucide-react"
+import { MapPin, Stethoscope, User } from "lucide-react"
 
 interface OnboardingData {
   city: string
   specialty: string
+  gender: string
   interests: string[]
-  fandom: string
-  socialPreference: string
-  availability: {
-    days: string[]
-    timePreference: string
-  }
-  matchingPreference: string
+  availability_slots: string[]
+  bio: string
 }
 
 interface CitySpecialtyStepProps {
@@ -24,9 +20,11 @@ interface CitySpecialtyStepProps {
 }
 
 export function CitySpecialtyStep({ data, updateData }: CitySpecialtyStepProps) {
+  const genderOptions = ["Male", "Female", "Other", "Prefer not to say"]
+
   return (
     <div className="w-full space-y-8">
-      <div className="grid md:grid-cols-2 gap-8">
+      <div className="grid md:grid-cols-3 gap-8">
         <div className="space-y-4">
           <div className="flex items-center space-x-3 mb-3">
             <div className="p-2 rounded-lg bg-primary/10">
@@ -73,6 +71,30 @@ export function CitySpecialtyStep({ data, updateData }: CitySpecialtyStepProps) 
             </SelectContent>
           </Select>
           <p className="text-sm text-muted-foreground">Your medical specialty helps with relevant matching.</p>
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center space-x-3 mb-3">
+            <div className="p-2 rounded-lg bg-primary/10">
+              <User className="h-5 w-5 text-primary" />
+            </div>
+            <Label htmlFor="gender" className="text-lg font-medium">
+              Gender
+            </Label>
+          </div>
+          <Select value={data.gender} onValueChange={(value) => updateData({ gender: value })}>
+            <SelectTrigger className="h-12 text-base border-border/50 bg-background/50">
+              <SelectValue placeholder="Select your gender" />
+            </SelectTrigger>
+            <SelectContent>
+              {genderOptions.map((gender) => (
+                <SelectItem key={gender} value={gender} className="text-base">
+                  {gender}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-sm text-muted-foreground">This helps us create better matches for you.</p>
         </div>
       </div>
     </div>

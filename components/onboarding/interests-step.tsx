@@ -8,14 +8,10 @@ import { X, Plus, Heart } from "lucide-react"
 interface OnboardingData {
   city: string
   specialty: string
+  gender: string
   interests: string[]
-  fandom: string
-  socialPreference: string
-  availability: {
-    days: string[]
-    timePreference: string
-  }
-  matchingPreference: string
+  availability_slots: string[]
+  bio: string
 }
 
 interface InterestsStepProps {

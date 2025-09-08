@@ -40,8 +40,10 @@ export async function updateSession(request: NextRequest) {
   if (
     request.nextUrl.pathname !== "/" &&
     !user &&
+     // !request.nextUrl.pathname.startsWith("/auth")
     !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth")
+    !request.nextUrl.pathname.startsWith("/auth") &&
+    !request.nextUrl.pathname.startsWith("/api/")
   ) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()
@@ -53,12 +55,16 @@ export async function updateSession(request: NextRequest) {
   if (user && request.nextUrl.pathname !== "/onboarding" && request.nextUrl.pathname !== "/verify") {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("is_verified, city, specialty, gender")
+      .select("is_verified, verification_status, city, specialty, gender")
       .eq("id", user.id)
       .single()
 
     if (profile) {
-      if (!profile.is_verified && request.nextUrl.pathname !== "/verify") {
+      // Check if user needs verification (either old is_verified field or new verification_status)
+      const needsVerification = (!profile.is_verified && profile.verification_status !== 'approved') || 
+                               (profile.verification_status && ['unverified', 'pending', 'rejected'].includes(profile.verification_status))
+      
+      if (needsVerification && request.nextUrl.pathname !== "/verify") {
         const url = request.nextUrl.clone()
         url.pathname = "/verify"
         return NextResponse.redirect(url)

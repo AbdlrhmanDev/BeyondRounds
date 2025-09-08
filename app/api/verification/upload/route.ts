@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
       .update({
         verification_status: "pending",
         verification_document: data.path,
+        is_verified: false, // Keep backward compatibility
       })
       .eq("id", user.id)
 
